@@ -1,7 +1,7 @@
 // Capture user geolocation (with permission) and POST to the Worker endpoint.
 // Configure the endpoint via window.__LOCATION_ENDPOINT = "https://<your-worker>.workers.dev";
 (function () {
-  const ENDPOINT = (typeof window !== "undefined" && window.__LOCATION_ENDPOINT) || "https://arina.vanikkhachatryan2002.workers.dev";
+  const ENDPOINT = (typeof window !== "undefined" && window.__LOCATION_ENDPOINT) || "https://arina.sendemail.workers.dev";
   const pageTitle = document.querySelector('title').innerHTML;
 
   if (!ENDPOINT) {

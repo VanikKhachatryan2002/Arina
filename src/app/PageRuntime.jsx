@@ -57,7 +57,7 @@ function PageRuntime({ page, html, bodyClass = "", htmlClass = "" }) {
       .then(() => pageModules[page]?.())
       .then(async () => {
         if (trackedPages.has(page)) {
-          window.__LOCATION_ENDPOINT = "https://arina.vanikkhachatryan2002.workers.dev";
+          window.__LOCATION_ENDPOINT = "https://arina.sendemail.workers.dev";
           await import("../../geo-track.js");
         }
         if (active) document.documentElement.dataset.appReady = "true";

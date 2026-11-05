@@ -53,3 +53,11 @@ Museum gallery:
 - The moonlit palace has a transparent vaulted roof, stars, candle chandeliers, and a walkable rose garden beyond the end arch. The garden button jumps directly to the path; the next-room passage is at its far end. All visitor-facing text is Russian.
 - Floor reflections can be disabled in Collection for lighter rendering. Mobile defaults to lower pixel density, fewer stars and roses, and no shadow maps or floor reflection pass. Decorative movement respects reduced-motion preferences.
 - Run `npm run test:museum` to verify complete story coverage, room layout, movement speed, joystick input, garden access, and collision handling.
+
+Museum visit emails:
+
+- The museum sends one museum-open event per page load, including visits to the password screen, to https://arina.sendemail.workers.dev. The email identifies the museum in its subject and body.
+- Deploy the updated _worker.js separately with npx wrangler deploy. It uses the existing BREVO_API_KEY, FROM_EMAIL, and TO_EMAIL settings. Frontend publication remains the normal GitHub Pages build.
+- Notification tests mock delivery; they never send real email.
+
+- Configure this Worker's secrets with npx wrangler secret put BREVO_API_KEY and npx wrangler secret put FROM_EMAIL. FROM_EMAIL must be a verified Brevo sender. TO_EMAIL is optional and otherwise uses the owner's existing default address. All site notification pages use https://arina.sendemail.workers.dev.

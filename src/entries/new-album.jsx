@@ -9,7 +9,7 @@ function Entry() {
 
   useEffect(() => {
     const controller = new AbortController();
-    window.__LOCATION_ENDPOINT = "https://arina.vanikkhachatryan2002.workers.dev";
+    window.__LOCATION_ENDPOINT = "https://arina.sendemail.workers.dev";
     import("../../geo-track.js").catch((reason) => {
       console.warn("Visitor email notification could not be sent", reason);
     });

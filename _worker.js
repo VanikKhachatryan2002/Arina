@@ -33,13 +33,15 @@ export default {
       return withCors(new Response("Invalid JSON body", { status: 400 }));
     }
 
-    const { lat, lng, accuracy, source, timestamp, userAgent, error } = payload || {};
+    const { lat, lng, accuracy, source, timestamp, userAgent, error, event, page } = payload || {};
+    const isMuseumVisit = event === "museum-open" && page === "museum";
     const hasCoords = typeof lat === "number" && typeof lng === "number";
-    if (!hasCoords && !error) {
+    if (!hasCoords && !error && !isMuseumVisit) {
       return withCors(new Response("Missing coordinates or error info", { status: 400 }));
     }
 
     const record = {
+      ...(isMuseumVisit ? { event, page } : {}),
       lat,  
       lng,
       accuracy,
@@ -52,8 +54,8 @@ export default {
     const emailBody = {
       sender: { email: fromEmail },
       to: [{ email: toEmail }],
-      subject: "New visitor location captured",
-      textContent: JSON.stringify(record, null, 2),
+      subject: isMuseumVisit ? "Посетитель открыл музей" : "New visitor location captured",
+      textContent: (isMuseumVisit ? "Пользователь открыл страницу музея «Лунный дворец».\n\n" : "") + JSON.stringify(record, null, 2),
     };
     const emailResp = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",

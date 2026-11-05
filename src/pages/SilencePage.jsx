@@ -155,7 +155,7 @@ export function SilencePage() {
   const [replay, setReplay] = useState(0);
 
   useEffect(() => {
-    window.__LOCATION_ENDPOINT = "https://arina.vanikkhachatryan2002.workers.dev";
+    window.__LOCATION_ENDPOINT = "https://arina.sendemail.workers.dev";
     import("../../geo-track.js").catch((error) => {
       console.warn("Silence page email notification failed", error);
     });
