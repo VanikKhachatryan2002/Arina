@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "validate": "node tools/validate-album-data.js",
     "check": "npm run validate && npm run build",
-    "test:museum": "node --test tools/test-museum-collection.mjs tools/test-museum-navigation.mjs"
+    "test:museum": "node --test tools/test-museum-collection.mjs tools/test-museum-navigation.mjs tools/test-museum-mobile.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

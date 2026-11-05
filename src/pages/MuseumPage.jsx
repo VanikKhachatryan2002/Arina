@@ -6,6 +6,8 @@ import { GALLERY_BENCHES as BENCHES, stepGalleryMovement } from "./museum-naviga
 
 const BASE = import.meta.env.BASE_URL;
 import { createMuseumCollection } from "./museum-collection.mjs";
+import PalaceAtmosphere from "./PalaceAtmosphere.jsx";
+import { joystickVector } from "./museum-input.mjs";
 const clamp = THREE.MathUtils.clamp;
 const formatDate = (date) => new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", year: "numeric" }).format(new Date(date + "T12:00:00"));
 const asset = (path) => BASE + path.replace(/^\//, "");
@@ -161,18 +163,18 @@ function Painting({ work }) {
   </group>;
 }
 
-function Hall({ works, quality }) {
+function Hall({ works, quality, reducedMotion }) {
   const oak = useMemo(makeOak, []);
   useEffect(() => () => oak.dispose(), [oak]);
   return <>
-    <color attach="background" args={["#d8cdb9"]} />
-    <fog attach="fog" args={["#cfc5b1", 28, 82]} />
-    <hemisphereLight args={["#fff5e3", "#9f8563", 1.15]} />
-    <ambientLight intensity={0.22} />
-    <directionalLight position={[2, 8, 3]} intensity={2.1} color="#fff0d5" castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-normalBias={0.035} />
+    <color attach="background" args={["#090f22"]} />
+    <fog attach="fog" args={["#11182c", 35, 110]} />
+    <hemisphereLight args={["#b9cfff", "#51445d", 0.8]} />
+    <ambientLight intensity={0.16} />
+    <directionalLight position={[3, 10, -18]} intensity={1.6} color="#c6d7ff" castShadow={quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-normalBias={0.035} />
     <Environment resolution={64}>
-      <Lightformer form="rect" intensity={3} color="#fff2d9" position={[0, 8, -18]} rotation={[Math.PI / 2, 0, 0]} scale={[9, 40, 1]} />
-      <Lightformer form="rect" intensity={1} color="#c8d5e5" position={[0, 3, 5]} scale={[8, 5, 1]} />
+      <Lightformer form="rect" intensity={1.8} color="#b6caff" position={[0, 8, -18]} rotation={[Math.PI / 2, 0, 0]} scale={[9, 40, 1]} />
+      <Lightformer form="rect" intensity={0.8} color="#f2c7a7" position={[0, 3, 5]} scale={[8, 5, 1]} />
     </Environment>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -22]} receiveShadow>
       <planeGeometry args={[12, 56]} />
@@ -187,37 +189,18 @@ function Hall({ works, quality }) {
       <Box position={[side * 5.8, 0.025, -22]} size={[0.22, 0.02, 56]} color="#5e4128" />
       {[-6, -14, -22, -30, -38, -46, 5].map(z => <Column key={z} x={side * 5.5} z={z} />)}
     </group>)}
-    <Arch z={-50} depth={56} color="#eee8dc" />
+    <PalaceAtmosphere quality={quality} reducedMotion={reducedMotion} />
     {[-46, -38, -30, -22, -14, -6, 5].map(z => <Arch key={z} z={z} />)}
-    <Box position={[0, 4.75, -50.15]} size={[12.5, 9.5, 0.3]} />
+    {[-1, 1].map(side => <Box key={side} position={[side * 4.65, 4.75, -50.15]} size={[3, 9.5, 0.3]} />)}
+    <Box position={[0, 7.8, -50.15]} size={[6.3, 3.4, 0.3]} />
+    <mesh position={[0, 3.05, -50]}><torusGeometry args={[3.08, 0.12, 8, 48, Math.PI]} /><meshStandardMaterial color="#bda477" metalness={0.65} roughness={0.35} /></mesh>
     <Box position={[0, 4.75, 6.15]} size={[12.5, 9.5, 0.3]} />
-    {[-1, 1].map(side => <group key={side} position={[side * 2.15, 0, -49.94]}>
-      <Box position={[0, 3.3, 0]} size={[0.12, 3.9, 0.05]} color="#b49b6b" metalness={0.45} />
-      <Box position={[0, 5.25, 0]} size={[3.8, 0.06, 0.05]} color="#b49b6b" metalness={0.45} />
-    </group>)}
-    <mesh position={[0, 3.1, -49.9]}>
-      <planeGeometry args={[3.6, 2.5]} />
-      <meshStandardMaterial color="#c4bda9" roughness={0.4} metalness={0.15} />
-    </mesh>
-    <mesh position={[0, 3.1, -49.82]}>
-      <torusGeometry args={[0.66, 0.025, 12, 80]} />
-      <meshStandardMaterial color="#c4a666" metalness={0.8} roughness={0.2} />
-    </mesh>
-    <mesh position={[0, 3.1, -49.8]} rotation={[0, 0, -Math.PI / 4]}>
-      <torusGeometry args={[0.38, 0.025, 12, 80]} />
-      <meshStandardMaterial color="#e4c88a" metalness={0.8} roughness={0.2} />
-    </mesh>
-    {[-2, -18, -34, -46].map(z => <group key={z} position={[0, 7.5, z]}>
-      <mesh><cylinderGeometry args={[0.7, 0.7, 0.045, 48]} /><meshStandardMaterial color="#a79061" metalness={0.6} /></mesh>
-      <mesh position={[0, -0.04, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[0.62, 48]} /><meshBasicMaterial color="#fff0ce" side={THREE.DoubleSide} /></mesh>
-      <pointLight position={[0, -0.6, 0]} intensity={38} distance={18} color="#ffeccc" decay={2} />
-    </group>)}
     {BENCHES.map(z => <Bench key={z} z={z} />)}
     {works.map(work => <Painting key={work.index} work={work} />)}
   </>;
 }
 
-function Player({ running, setRunning, input, works, onNearby, destination, resetToken, onReady, onPassage }) {
+function Player({ running, setRunning, input, works, onNearby, destination, resetToken, onReady, onPassage, onGarden }) {
   const { camera, gl } = useThree();
   const angles = useRef({ yaw: 0, pitch: 0 });
   const velocity = useRef(new THREE.Vector2());
@@ -226,8 +209,8 @@ function Player({ running, setRunning, input, works, onNearby, destination, rese
   useEffect(() => { onReady(gl.domElement); return () => onReady(null); }, [gl, onReady]);
   useEffect(() => {
     if (destination) {
-      camera.position.set(0, 1.65, destination.z);
-      angles.current = { yaw: destination.side === -1 ? Math.PI / 2 : -Math.PI / 2, pitch: 0.08 };
+      camera.position.set(destination.x ?? 0, 1.65, destination.z);
+      angles.current = { yaw: destination.yaw ?? (destination.side === -1 ? Math.PI / 2 : -Math.PI / 2), pitch: destination.pitch ?? 0.08 };
     } else {
       camera.position.set(0, 1.65, 4.3);
       angles.current = { yaw: 0, pitch: 0.025 };
@@ -238,23 +221,23 @@ function Player({ running, setRunning, input, works, onNearby, destination, rese
   }, [destination, resetToken, camera, scratch]);
   useEffect(() => {
     const element = gl.domElement;
-    let dragging = false, lastX = 0, lastY = 0;
+    let dragging = false, lastX = 0, lastY = 0, lookPointer = null;
     const down = e => {
       if (!running || e.target !== element || document.pointerLockElement === element) return;
-      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      dragging = true; lookPointer = e.pointerId; lastX = e.clientX; lastY = e.clientY;
       element.setPointerCapture?.(e.pointerId);
     };
     const move = e => {
       if (!running) return;
       const locked = document.pointerLockElement === element;
-      if (!locked && !dragging) return;
+      if (!locked && (!dragging || e.pointerId !== lookPointer)) return;
       const dx = locked ? e.movementX : e.clientX - lastX;
       const dy = locked ? e.movementY : e.clientY - lastY;
       angles.current.yaw -= dx * 0.0018;
       angles.current.pitch = clamp(angles.current.pitch - dy * 0.0018, -1.12, 1.12);
       lastX = e.clientX; lastY = e.clientY;
     };
-    const up = () => { dragging = false; };
+    const up = e => { if (e.pointerId === lookPointer) { dragging = false; lookPointer = null; } };
     const lock = () => { if (!document.pointerLockElement && running) setRunning(false); };
     const blur = () => { input.current.keys.clear(); velocity.current.set(0, 0); setRunning(false); };
     element.addEventListener("pointerdown", down);
@@ -290,7 +273,8 @@ function Player({ running, setRunning, input, works, onNearby, destination, rese
         if (d < distance && scratch.offset.normalize().dot(scratch.forward) > 0.72) { closest = work; distance = d; }
       }
       onNearby(closest);
-      onPassage(camera.position.z < -45.5 ? "next" : camera.position.z > 3 ? "previous" : null);
+      onPassage(camera.position.z < -70 ? "next" : camera.position.z > 3 ? "previous" : null);
+      onGarden(camera.position.z < -49.5);
     }
   });
   return null;
@@ -306,10 +290,26 @@ class SceneBoundary extends Component {
 }
 
 function TouchPad({ input }) {
-  const stop = () => { input.current.touch = { x: 0, y: 0 }; };
-  return <div className="museum-touch" aria-label="Управление движением">
-    {[["↑", 0, 1, "Идти вперёд"], ["←", -1, 0, "Идти влево"], ["↓", 0, -1, "Идти назад"], ["→", 1, 0, "Идти вправо"]].map(([symbol, x, y, label]) =>
-      <button key={label} aria-label={label} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); input.current.touch = { x, y }; }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>{symbol}</button>)}
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const pointer = useRef(null);
+  const move = e => {
+    if (pointer.current !== e.pointerId) return;
+    const vector = joystickVector(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+    input.current.touch = vector;
+    setKnob({ x: vector.x * 29, y: -vector.y * 29 });
+  };
+  const stop = e => {
+    if (e?.pointerId !== undefined && pointer.current !== e.pointerId) return;
+    pointer.current = null; input.current.touch = { x: 0, y: 0 }; setKnob({ x: 0, y: 0 });
+  };
+  return <div className="museum-joystick-wrap">
+    <button className="museum-joystick" aria-label="Джойстик: удерживай и веди пальцем для движения" onPointerDown={e => {
+      e.preventDefault(); pointer.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e);
+    }} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
+      onKeyDown={e => { const arrows = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }; if (arrows[e.key]) { e.preventDefault(); const [x, y] = arrows[e.key]; input.current.touch = { x, y }; setKnob({ x: x * 29, y: -y * 29 }); } }} onKeyUp={() => stop()} onBlur={() => stop()}>
+      <span className="museum-joystick-directions" aria-hidden="true">↑<span>←<i />→</span>↓</span>
+      <span className="museum-joystick-knob" style={{ transform: "translate(" + knob.x + "px," + knob.y + "px)" }} />
+    </button><span className="museum-joystick-label">ДВИЖЕНИЕ</span>
   </div>;
 }
 
@@ -318,6 +318,8 @@ export default function MuseumPage() {
   const [room, setRoom] = useState(0);
   const [query, setQuery] = useState("");
   const [passage, setPassage] = useState(null);
+  const [inGarden, setInGarden] = useState(false);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const works = useMemo(() => archive?.works.filter(work => work.room === room) || null, [archive, room]);
   const roomStories = useMemo(() => archive?.stories.filter(story => story.room === room) || [], [archive, room]);
   const searchResults = useMemo(() => {
@@ -333,12 +335,12 @@ export default function MuseumPage() {
   const [nearby, setNearby] = useState(null);
   const [destination, setDestination] = useState(null);
   const [resetToken, setResetToken] = useState(0);
-  const [quality, setQuality] = useState(() => window.matchMedia("(pointer: coarse)").matches ? "balanced" : "high");
+  const [quality, setQuality] = useState(() => window.matchMedia("(pointer: coarse), (max-width: 768px)").matches ? "balanced" : "high");
   const [dragMode, setDragMode] = useState(false);
   const input = useRef({ keys: new Set(), touch: { x: 0, y: 0 } });
   const canvas = useRef(null);
   const closeButton = useRef(null);
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  const coarse = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
   const onReady = useCallback(element => { canvas.current = element; setReady(Boolean(element)); }, []);
   const pause = useCallback(() => {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -355,7 +357,7 @@ export default function MuseumPage() {
   const inspect = useCallback(work => { pause(); setCollection(false); setStory(work); }, [pause]);
   const changeRoom = useCallback(nextRoom => {
     if (!archive || nextRoom < 0 || nextRoom >= archive.roomCount) return;
-    pause(); setNearby(null); setPassage(null); setRoom(nextRoom);
+    pause(); setNearby(null); setPassage(null); setInGarden(false); setRoom(nextRoom);
     setDestination(null); setResetToken(value => value + 1);
     setCollection(false); setStory(null); setEntered(true);
   }, [archive, pause]);
@@ -392,35 +394,41 @@ export default function MuseumPage() {
     if (ready && !running && !collection && !story) document.querySelector(".museum-enter")?.focus();
   }, [ready, running, collection, story]);
   const jump = work => {
-    pause(); setNearby(null); setPassage(null); setRoom(work.room);
+    pause(); setNearby(null); setPassage(null); setInGarden(false); setRoom(work.room);
     setDestination({ side: work.side, z: work.z }); setCollection(false); setStory(null); setEntered(true);
   };
-  return <main className={"museum-page" + (running ? " is-walking" : "")}>
+  const visitGarden = () => {
+    pause(); setNearby(null); setPassage(null); setInGarden(true);
+    setDestination({ x: 0, z: -51, yaw: 0, pitch: 0.035 });
+    setCollection(false); setStory(null); setEntered(true);
+  };
+  return <main className={"museum-page" + (running ? " is-walking" : "") + (inGarden ? " in-garden" : "")}>
     <SceneBoundary>
-      {works && <Canvas shadows dpr={[1, quality === "high" ? 1.7 : 1.2]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }} fallback={<div className="museum-failure">WebGL недоступен. <a href="new-album.html">Открыть альбом</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Интерактивная трёхмерная музейная галерея"); }}>
+      {works && <Canvas shadows={quality === "high"} dpr={[1, quality === "high" ? 1.6 : 1.1]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }} fallback={<div className="museum-failure">WebGL недоступен. <a href="new-album.html">Открыть альбом</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Интерактивная трёхмерная музейная галерея"); }}>
         <Suspense fallback={null}>
-          <Hall works={works} quality={quality} />
-          <Player running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} />
+          <Hall works={works} quality={quality} reducedMotion={reducedMotion} />
+          <Player running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} onGarden={setInGarden} />
         </Suspense>
       </Canvas>}
     </SceneBoundary>
     <div className="museum-vignette" />
     <header className="museum-header">
-      <a className="museum-brand" href="index.html" aria-label="На главную"><span className="museum-mark">ВА</span><span>ГАЛЕРЕЯ<small>ВАНИК И АРИНА</small></span></a>
+      <a className="museum-brand" href="index.html" aria-label="На главную"><span className="museum-mark">ВА</span><span>ЛУННЫЙ ДВОРЕЦ<small>ВАНИК И АРИНА</small></span></a>
       <nav aria-label="Галерея"><span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span><button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
     </header>
-    {archive && <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
+    {archive && <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>{inGarden ? "Розовый сад" : <>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</>}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
+    {archive && <button className="museum-garden-link" onClick={visitGarden}>Розовый сад <span>↗</span></button>}
     {!running && !collection && !story && <section className="museum-welcome">
-      <div className="museum-eyebrow"><span />{entered ? "НЕ ТОРОПИСЬ" : "МУЗЕЙ НАШИХ ВОСПОМИНАНИЙ"}</div>
-      <h1>{entered ? <>Побудь<br /><em>со мной.</em></> : <>Наше<br /><em>навсегда.</em></>}</h1>
-      <p>Тихий зал. Тысячи чувств.<br />Пройдись по мгновениям нашей истории.</p>
+      <div className="museum-eyebrow"><span />{entered ? "НЕ ТОРОПИСЬ" : "ЛУННЫЙ ДВОРЕЦ НАШЕЙ ЛЮБВИ"}</div>
+      <h1>{inGarden ? <>Среди роз<br /><em>только мы.</em></> : entered ? <>Побудь<br /><em>со мной.</em></> : <>Наше<br /><em>навсегда.</em></>}</h1>
+      <p>Под звёздным небом — наша история.<br />В конце пути тебя ждёт розовый сад.</p>
       {error ? <p role="alert">{error} <a href="new-album.html">Открыть альбом ↗</a></p> : <button className="museum-enter" onClick={enter} disabled={!ready}>{ready ? entered ? "Продолжить прогулку" : "Войти в галерею" : "Готовим галерею…"}<span>→</span></button>}
-      <div className="museum-entry-help">{coarse ? "Проводи пальцем, чтобы осмотреться · Стрелки — движение" : "W A S D — движение · Мышь — обзор · Esc — пауза"}</div>
+      <div className="museum-entry-help">{coarse ? "Джойстик слева — движение · Проводи вторым пальцем для обзора" : "W A S D — движение · Мышь — обзор · Esc — пауза"}</div>
       {entered && <button className="museum-reset" onClick={() => changeRoom(0)}>Вернуться ко входу ↺</button>}
     </section>}
     {running && <>
       <span className="museum-crosshair" aria-hidden="true" />
-      <div className="museum-walk-hint">{coarse || dragMode ? "ПРОВЕДИ ПАЛЬЦЕМ ДЛЯ ОБЗОРА" : "МЫШЬ — ОБЗОР"}<span />{coarse ? "СТРЕЛКИ — ДВИЖЕНИЕ" : "W A S D — ДВИЖЕНИЕ"}<span />{coarse ? "ПАУЗА — ВВЕРХУ" : "ESC — ПАУЗА"}</div>
+      <div className="museum-walk-hint">{coarse || dragMode ? "ПРОВЕДИ ПАЛЬЦЕМ ДЛЯ ОБЗОРА" : "МЫШЬ — ОБЗОР"}<span />{coarse ? "ДЖОЙСТИК — ДВИЖЕНИЕ" : "W A S D — ДВИЖЕНИЕ"}<span />{coarse ? "ПАУЗА — ВВЕРХУ" : "ESC — ПАУЗА"}</div>
       {nearby && <button className="museum-nearby" onClick={() => inspect(nearby)}><small>{String(nearby.index + 1).padStart(2, "0")} / КОЛЛЕКЦИЯ</small><strong>{nearby.label}</strong><span>{coarse ? "Прочитать историю ↗" : "E · Прочитать историю"}</span></button>}
       {!nearby && passage && (passage === "next" ? room < archive.roomCount - 1 : room > 0) && <button className="museum-nearby" onClick={() => changeRoom(room + (passage === "next" ? 1 : -1))}><small>НАША ИСТОРИЯ ПРОДОЛЖАЕТСЯ</small><strong>{passage === "next" ? "Следующий зал" : "Предыдущий зал"}</strong><span>{coarse ? "Продолжить →" : "E · Продолжить"}</span></button>}
       {coarse && <TouchPad input={input} />}

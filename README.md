@@ -48,7 +48,8 @@ Museum gallery:
 
 - Open `/museum.html` in development or `/Arina/museum.html` in production, or follow The Gallery on the home page.
 - Click Enter the gallery. WASD / arrow keys walk at 1.45 m/s; mouse looks around; Esc pauses. If pointer lock is unavailable, drag to look.
-- Touch screens use the arrow pad to walk and swipe the scene to look.
+- Touch screens use a thumb joystick to walk and a second finger to look. Dragging outside the joystick stays speed-limited. Touch cancellation releases movement.
 - Every book chapter appears in chronological order, six stories per room. Room arrows and the passages at either end move between rooms; Collection searches all chapters and opens the full text or jumps to its frames. Video chapters play in the reader. Only the current room's artwork is loaded, with textures released when leaving. New album chapters appear automatically.
-- Floor reflections can be disabled in Collection for lighter rendering. Mobile defaults to the lighter mode.
-- Run `npm run test:museum` to verify complete story coverage, room layout, movement speed, and collision handling.
+- The moonlit palace has a transparent vaulted roof, stars, candle chandeliers, and a walkable rose garden beyond the end arch. The garden button jumps directly to the path; the next-room passage is at its far end. All visitor-facing text is Russian.
+- Floor reflections can be disabled in Collection for lighter rendering. Mobile defaults to lower pixel density, fewer stars and roses, and no shadow maps or floor reflection pass. Decorative movement respects reduced-motion preferences.
+- Run `npm run test:museum` to verify complete story coverage, room layout, movement speed, joystick input, garden access, and collision handling.

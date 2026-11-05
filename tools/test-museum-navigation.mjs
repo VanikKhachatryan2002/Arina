@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stepGalleryMovement, GALLERY_SPEED, GALLERY_BENCHES } from "../src/pages/museum-navigation.mjs";
+import { stepGalleryMovement, GALLERY_SPEED, GALLERY_BENCHES, GALLERY_BOUNDS } from "../src/pages/museum-navigation.mjs";
 function walk(intent, { x = 3, z = 2, yaw = 0, seconds = 2, fps = 60 } = {}) {
   const position = { x, z }, velocity = { x: 0, y: 0 };
   for (let i = 0; i < seconds * fps; i++) stepGalleryMovement(position, velocity, intent, yaw, 1 / fps);
@@ -23,7 +23,7 @@ test("forward follows the camera heading", () => {
 });
 test("walls and benches block visitors while allowing sideways movement", () => {
   assert.equal(walk({ x: 1, y: 0 }, { seconds: 10 }).x, 4.85);
-  assert.equal(walk({ x: 0, y: 1 }, { seconds: 60 }).z, -48.5);
+  assert.equal(walk({ x: 0, y: 1 }, { x: 0, z: -52, seconds: 60 }).z, GALLERY_BOUNDS.minZ);
   for (const z of GALLERY_BENCHES) {
     const stopped = walk({ x: 0, y: 1 }, { x: 0, z: z + 2, seconds: 5 });
     assert.ok(stopped.z >= z + 0.78);
