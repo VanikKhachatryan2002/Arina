@@ -1,11 +1,11 @@
 import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, MeshReflectorMaterial, useTexture } from "@react-three/drei";
+import { Environment, Lightformer, MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
 import { GALLERY_BENCHES as BENCHES, stepGalleryMovement } from "./museum-navigation.mjs";
 
 const BASE = import.meta.env.BASE_URL;
-const BAYS = [-2, -10, -18, -26, -34, -42];
+import { createMuseumCollection } from "./museum-collection.mjs";
 const clamp = THREE.MathUtils.clamp;
 const formatDate = (date) => new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", year: "numeric" }).format(new Date(date + "T12:00:00"));
 const asset = (path) => BASE + path.replace(/^\//, "");
@@ -53,7 +53,7 @@ function makePlaque(title, date, index) {
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#eee7d8"; ctx.fillRect(0, 0, 768, 192);
   ctx.fillStyle = "#82704c"; ctx.font = "24px sans-serif";
-  ctx.fillText(String(index + 1).padStart(2, "0") + "  /  VANIK & ARINA", 28, 40);
+  ctx.fillText(String(index + 1).padStart(2, "0") + "  /  ВАНИК И АРИНА", 28, 40);
   ctx.fillStyle = "#332f29"; ctx.font = "30px Georgia";
   const words = title.split(" ");
   let line = "", y = 85;
@@ -122,10 +122,20 @@ function Bench({ z }) {
 }
 
 function Painting({ work }) {
-  const texture = useTexture(asset(work.src));
   const { gl } = useThree();
-  useEffect(() => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = gl.capabilities.getMaxAnisotropy(); }, [texture, gl]);
-  const aspect = texture.image.width / texture.image.height;
+  const [texture, setTexture] = useState(null);
+  useEffect(() => {
+    let cancelled = false, ownedTexture;
+    new THREE.TextureLoader().load(asset(work.src), loaded => {
+      if (cancelled) { loaded.dispose(); return; }
+      ownedTexture = loaded;
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.anisotropy = gl.capabilities.getMaxAnisotropy();
+      setTexture(loaded);
+    }, undefined, () => { /* Keep the readable plaque when artwork fails to load. */ });
+    return () => { cancelled = true; ownedTexture?.dispose(); };
+  }, [work.src, gl]);
+  const aspect = texture ? texture.image.width / texture.image.height : 1.33;
   const height = Math.min(2.15, 2.9 / aspect);
   const width = height * aspect;
   const plaque = useMemo(() => makePlaque(work.label, work.date, work.index), [work.label, work.date, work.index]);
@@ -139,7 +149,7 @@ function Painting({ work }) {
     <Box position={[0, 2.4, 0.155]} size={[width + 0.055, height + 0.055, 0.03]} color="#322315" />
     <mesh position={[0, 2.4, 0.18]}>
       <planeGeometry args={[width, height]} />
-      <meshStandardMaterial map={texture} roughness={0.72} />
+      <meshStandardMaterial map={texture || plaque} roughness={0.72} />
     </mesh>
     <mesh position={[0, 0.92, 0.1]}>
       <planeGeometry args={[1.1, 0.275]} />
@@ -207,7 +217,7 @@ function Hall({ works, quality }) {
   </>;
 }
 
-function Player({ running, setRunning, input, works, onNearby, destination, resetToken, onReady }) {
+function Player({ running, setRunning, input, works, onNearby, destination, resetToken, onReady, onPassage }) {
   const { camera, gl } = useThree();
   const angles = useRef({ yaw: 0, pitch: 0 });
   const velocity = useRef(new THREE.Vector2());
@@ -280,6 +290,7 @@ function Player({ running, setRunning, input, works, onNearby, destination, rese
         if (d < distance && scratch.offset.normalize().dot(scratch.forward) > 0.72) { closest = work; distance = d; }
       }
       onNearby(closest);
+      onPassage(camera.position.z < -45.5 ? "next" : camera.position.z > 3 ? "previous" : null);
     }
   });
   return null;
@@ -289,21 +300,30 @@ class SceneBoundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
-    if (this.state.failed) return <div className="museum-failure"><h2>The gallery could not open.</h2><p>Your browser needs WebGL to explore this room. Try another browser or open the album instead.</p><a href="new-album.html">Open the album ↗</a></div>;
+    if (this.state.failed) return <div className="museum-failure"><h2>Не удалось открыть галерею.</h2><p>Для прогулки по галерее нужна поддержка WebGL. Попробуйте другой браузер или откройте альбом.</p><a href="new-album.html">Открыть альбом ↗</a></div>;
     return this.props.children;
   }
 }
 
 function TouchPad({ input }) {
   const stop = () => { input.current.touch = { x: 0, y: 0 }; };
-  return <div className="museum-touch" aria-label="Walking controls">
-    {[["↑", 0, 1, "Walk forward"], ["←", -1, 0, "Walk left"], ["↓", 0, -1, "Walk backward"], ["→", 1, 0, "Walk right"]].map(([symbol, x, y, label]) =>
+  return <div className="museum-touch" aria-label="Управление движением">
+    {[["↑", 0, 1, "Идти вперёд"], ["←", -1, 0, "Идти влево"], ["↓", 0, -1, "Идти назад"], ["→", 1, 0, "Идти вправо"]].map(([symbol, x, y, label]) =>
       <button key={label} aria-label={label} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); input.current.touch = { x, y }; }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>{symbol}</button>)}
   </div>;
 }
 
 export default function MuseumPage() {
-  const [works, setWorks] = useState(null);
+  const [archive, setArchive] = useState(null);
+  const [room, setRoom] = useState(0);
+  const [query, setQuery] = useState("");
+  const [passage, setPassage] = useState(null);
+  const works = useMemo(() => archive?.works.filter(work => work.room === room) || null, [archive, room]);
+  const roomStories = useMemo(() => archive?.stories.filter(story => story.room === room) || [], [archive, room]);
+  const searchResults = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    return archive?.stories.filter(story => !term || [story.chapter, story.date, story.note, ...story.works.map(work => work.label)].some(value => value?.toLocaleLowerCase().includes(term))) || [];
+  }, [archive, query]);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [running, setRunning] = useState(false);
@@ -332,24 +352,22 @@ export default function MuseumPage() {
       catch { setDragMode(true); }
     } else setDragMode(true);
   };
-  const inspect = useCallback(work => { pause(); setStory(work); }, [pause]);
+  const inspect = useCallback(work => { pause(); setCollection(false); setStory(work); }, [pause]);
+  const changeRoom = useCallback(nextRoom => {
+    if (!archive || nextRoom < 0 || nextRoom >= archive.roomCount) return;
+    pause(); setNearby(null); setPassage(null); setRoom(nextRoom);
+    setDestination(null); setResetToken(value => value + 1);
+    setCollection(false); setStory(null); setEntered(true);
+  }, [archive, pause]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(asset("album-data.json"), { signal: controller.signal })
-      .then(r => { if (!r.ok) throw new Error("Unable to load artwork."); return r.json(); })
+      .then(r => { if (!r.ok) throw new Error("Не удалось загрузить картины."); return r.json(); })
       .then(album => {
-        // Six recent chapters, two works per bay. Keep a unique image in each frame.
-        const seen = new Set();
-        const chapters = album.spreads.filter(s => s.left?.src && s.right?.src).filter(s => {
-          if (seen.has(s.left.src) || seen.has(s.right.src)) return false;
-          seen.add(s.left.src); seen.add(s.right.src); return true;
-        }).slice(-6);
-        if (!chapters.length) throw new Error("No artwork was found in the album.");
-        setWorks(chapters.flatMap((chapter, bay) => [-1, 1].map((side, offset) => ({
-          ...chapter[side === -1 ? "left" : "right"], date: chapter.date,
-          chapter: chapter.chapter, note: chapter.note, z: BAYS[bay], side, index: bay * 2 + offset,
-        }))));
-      }).catch(reason => { if (reason.name !== "AbortError") setError(reason.message); });
+        const complete = createMuseumCollection(album);
+        if (!complete.stories.length) throw new Error("В альбоме пока нет историй.");
+        setArchive(complete);
+      }).catch(reason => { if (reason.name !== "AbortError") setError("Не удалось загрузить истории. Попробуйте обновить страницу."); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -358,13 +376,14 @@ export default function MuseumPage() {
       if (!running || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
       if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) { e.preventDefault(); input.current.keys.add(e.code); }
       if (e.code === "KeyE" && nearby) inspect(nearby);
+      else if (e.code === "KeyE" && passage) changeRoom(room + (passage === "next" ? 1 : -1));
     };
     const keyup = e => input.current.keys.delete(e.code);
     const lockError = () => setDragMode(true);
     window.addEventListener("keydown", keydown); window.addEventListener("keyup", keyup);
     document.addEventListener("pointerlockerror", lockError);
     return () => { window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); document.removeEventListener("pointerlockerror", lockError); };
-  }, [running, nearby, pause, inspect]);
+  }, [running, nearby, pause, inspect, passage, room, changeRoom]);
   useEffect(() => () => { if (document.pointerLockElement) document.exitPointerLock(); }, []);
   useEffect(() => {
     if (collection || story) closeButton.current?.focus();
@@ -373,47 +392,76 @@ export default function MuseumPage() {
     if (ready && !running && !collection && !story) document.querySelector(".museum-enter")?.focus();
   }, [ready, running, collection, story]);
   const jump = work => {
-    pause(); setDestination({ side: work.side, z: work.z }); setCollection(false); setEntered(true);
+    pause(); setNearby(null); setPassage(null); setRoom(work.room);
+    setDestination({ side: work.side, z: work.z }); setCollection(false); setStory(null); setEntered(true);
   };
   return <main className={"museum-page" + (running ? " is-walking" : "")}>
     <SceneBoundary>
-      {works && <Canvas shadows dpr={[1, quality === "high" ? 1.7 : 1.2]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }} fallback={<div className="museum-failure">WebGL is unavailable. <a href="new-album.html">Open the album</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Interactive 3D museum gallery"); }}>
+      {works && <Canvas shadows dpr={[1, quality === "high" ? 1.7 : 1.2]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }} fallback={<div className="museum-failure">WebGL недоступен. <a href="new-album.html">Открыть альбом</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Интерактивная трёхмерная музейная галерея"); }}>
         <Suspense fallback={null}>
           <Hall works={works} quality={quality} />
-          <Player running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} />
+          <Player running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} />
         </Suspense>
       </Canvas>}
     </SceneBoundary>
     <div className="museum-vignette" />
     <header className="museum-header">
-      <a className="museum-brand" href="index.html" aria-label="Back to home"><span className="museum-mark">VA</span><span>THE GALLERY<small>VANIK & ARINA</small></span></a>
-      <nav aria-label="Gallery"><span className="museum-private">A PRIVATE COLLECTION</span><button onClick={() => { pause(); setCollection(true); }}>Collection <span>↗</span></button>{running && <button onClick={pause}>Pause <span>Ⅱ</span></button>}</nav>
+      <a className="museum-brand" href="index.html" aria-label="На главную"><span className="museum-mark">ВА</span><span>ГАЛЕРЕЯ<small>ВАНИК И АРИНА</small></span></a>
+      <nav aria-label="Галерея"><span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span><button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
     </header>
+    {archive && <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
     {!running && !collection && !story && <section className="museum-welcome">
-      <div className="museum-eyebrow"><span />{entered ? "TAKE YOUR TIME" : "A MUSEUM OF OUR MEMORIES"}</div>
-      <h1>{entered ? <>Stay a little<br /><em>longer.</em></> : <>A place for<br />our <em>forever.</em></>}</h1>
-      <p>A quiet hall. A thousand feelings.<br />Walk through the moments that belong to us.</p>
-      {error ? <p role="alert">{error} <a href="new-album.html">Open the album ↗</a></p> : <button className="museum-enter" onClick={enter} disabled={!ready}>{ready ? entered ? "Continue exploring" : "Enter the gallery" : "Preparing the gallery…"}<span>→</span></button>}
-      <div className="museum-entry-help">{coarse ? "Swipe to look · Use arrows to walk" : "W A S D to walk · Mouse to look · Esc to pause"}</div>
-      {entered && <button className="museum-reset" onClick={() => { setDestination(null); setResetToken(v => v + 1); }}>Return to the entrance ↺</button>}
+      <div className="museum-eyebrow"><span />{entered ? "НЕ ТОРОПИСЬ" : "МУЗЕЙ НАШИХ ВОСПОМИНАНИЙ"}</div>
+      <h1>{entered ? <>Побудь<br /><em>со мной.</em></> : <>Наше<br /><em>навсегда.</em></>}</h1>
+      <p>Тихий зал. Тысячи чувств.<br />Пройдись по мгновениям нашей истории.</p>
+      {error ? <p role="alert">{error} <a href="new-album.html">Открыть альбом ↗</a></p> : <button className="museum-enter" onClick={enter} disabled={!ready}>{ready ? entered ? "Продолжить прогулку" : "Войти в галерею" : "Готовим галерею…"}<span>→</span></button>}
+      <div className="museum-entry-help">{coarse ? "Проводи пальцем, чтобы осмотреться · Стрелки — движение" : "W A S D — движение · Мышь — обзор · Esc — пауза"}</div>
+      {entered && <button className="museum-reset" onClick={() => changeRoom(0)}>Вернуться ко входу ↺</button>}
     </section>}
     {running && <>
       <span className="museum-crosshair" aria-hidden="true" />
-      <div className="museum-walk-hint">{coarse || dragMode ? "DRAG TO LOOK" : "MOUSE TO LOOK"}<span />{coarse ? "ARROWS TO WALK" : "W A S D TO WALK"}<span />{coarse ? "PAUSE ABOVE" : "ESC TO PAUSE"}</div>
-      {nearby && <button className="museum-nearby" onClick={() => inspect(nearby)}><small>{String(nearby.index + 1).padStart(2, "0")} / THE COLLECTION</small><strong>{nearby.label}</strong><span>{coarse ? "Read this memory ↗" : "E · Read this memory"}</span></button>}
+      <div className="museum-walk-hint">{coarse || dragMode ? "ПРОВЕДИ ПАЛЬЦЕМ ДЛЯ ОБЗОРА" : "МЫШЬ — ОБЗОР"}<span />{coarse ? "СТРЕЛКИ — ДВИЖЕНИЕ" : "W A S D — ДВИЖЕНИЕ"}<span />{coarse ? "ПАУЗА — ВВЕРХУ" : "ESC — ПАУЗА"}</div>
+      {nearby && <button className="museum-nearby" onClick={() => inspect(nearby)}><small>{String(nearby.index + 1).padStart(2, "0")} / КОЛЛЕКЦИЯ</small><strong>{nearby.label}</strong><span>{coarse ? "Прочитать историю ↗" : "E · Прочитать историю"}</span></button>}
+      {!nearby && passage && (passage === "next" ? room < archive.roomCount - 1 : room > 0) && <button className="museum-nearby" onClick={() => changeRoom(room + (passage === "next" ? 1 : -1))}><small>НАША ИСТОРИЯ ПРОДОЛЖАЕТСЯ</small><strong>{passage === "next" ? "Следующий зал" : "Предыдущий зал"}</strong><span>{coarse ? "Продолжить →" : "E · Продолжить"}</span></button>}
       {coarse && <TouchPad input={input} />}
     </>}
-    <footer className="museum-footer"><span>EST. 2025 <i>—</i> STILL BECOMING</span><span>{works ? String(works.length).padStart(2, "0") : "…"} WORKS <i>/</i> ONE STORY</span></footer>
+    <footer className="museum-footer"><span>С 2025 ГОДА <i>—</i> ИСТОРИЯ ПРОДОЛЖАЕТСЯ</span><span>ГЛАВ: {archive ? archive.stories.length : "…"} <i>/</i> ОДНА ИСТОРИЯ</span></footer>
     {(collection || story) && <div className="museum-modal-backdrop" onClick={() => { setCollection(false); setStory(null); }}><section className={"museum-panel" + (story ? " museum-story" : "")} role="dialog" aria-modal="true" aria-labelledby="museum-panel-title" onClick={e => e.stopPropagation()} onKeyDown={e => {
       if (e.key !== "Tab") return;
-      const items = [...e.currentTarget.querySelectorAll("button, a[href]")];
+      const items = [...e.currentTarget.querySelectorAll("button:not(:disabled), a[href], input")];
       if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
       else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
     }}>
-      <button ref={closeButton} className="museum-close" aria-label="Close" onClick={() => { setCollection(false); setStory(null); }}>×</button>
-      <div className="museum-eyebrow">VANIK & ARINA</div><h2 id="museum-panel-title">{story ? story.label : "The collection."}</h2>
-      {story ? <><img className="museum-story-image" src={asset(story.src)} alt={story.label} /><p className="museum-story-date">{formatDate(story.date)} · {story.chapter}</p><div className="museum-letter">{story.note.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div></> :
-        <><p className="museum-panel-intro">Choose a memory to find your place in the hall.</p><div className="museum-quality"><span>Floor reflections</span><button aria-pressed={quality === "high"} onClick={() => setQuality(q => q === "high" ? "balanced" : "high")}>{quality === "high" ? "On · high detail" : "Off · lighter rendering"}</button></div><div className="museum-collection-grid">{works?.map(work => <button key={work.index} onClick={() => jump(work)}><span className="museum-work-image"><img src={asset(work.src)} alt="" loading="lazy" /></span><small>{String(work.index + 1).padStart(2, "0")} / {formatDate(work.date)}</small><strong>{work.label}</strong><span className="museum-work-link">View in the hall ↗</span></button>)}</div></>}
+      <button ref={closeButton} className="museum-close" aria-label="Закрыть" onClick={() => { setCollection(false); setStory(null); }}>×</button>
+      <div className="museum-eyebrow">ВАНИК И АРИНА</div><h2 id="museum-panel-title">{story ? story.label : "Коллекция."}</h2>
+      {story ? <>
+        <div className="museum-story-navigation">
+          <button disabled={story.storyNumber <= 1} onClick={() => setStory(archive.stories[story.storyNumber - 2].works[0])}>← Предыдущая глава</button>
+          <span>{story.storyNumber} / {archive.stories.length}</span>
+          <button disabled={story.storyNumber >= archive.stories.length} onClick={() => setStory(archive.stories[story.storyNumber].works[0])}>Следующая глава →</button>
+        </div>
+        <p className="museum-story-date">{formatDate(story.date)} · {story.chapter}</p>
+        <div className="museum-story-media">{archive.stories[story.storyNumber - 1].works.map(work => <figure key={work.index}>
+          {work.video ? <video className="museum-story-image" controls playsInline preload="none" poster={asset(work.src)} src={asset(work.video)}><a href={asset(work.video)}>Открыть видео</a></video> : <img className="museum-story-image" src={asset(work.src)} alt={work.label} loading="lazy" />}
+          <figcaption>{work.label}</figcaption>{work.video && <a className="museum-video-link" href={asset(work.video)} target="_blank" rel="noreferrer">Открыть видео в новой вкладке</a>}
+        </figure>)}</div>
+        <div className="museum-letter">{(story.note || "").split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>
+        <button className="museum-view-story" onClick={() => jump(story)}>Посмотреть историю в зале {story.room + 1} ↗</button>
+      </> : <>
+        <p className="museum-panel-intro">Все главы — от первых слов до сегодняшнего дня. Прочитай историю здесь или найди её в галерее.</p>
+        <label className="museum-search">Найти историю<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Глава, дата или слово из воспоминаний…" /></label>
+        <p className="museum-result-count" aria-live="polite">Найдено: {searchResults.length} из {archive?.stories.length || 0}</p>
+        <div className="museum-quality"><span>Отражения на полу</span><button aria-pressed={quality === "high"} onClick={() => setQuality(q => q === "high" ? "balanced" : "high")}>{quality === "high" ? "Вкл. · больше деталей" : "Выкл. · ниже нагрузка"}</button></div>
+        <div className="museum-collection-grid">{searchResults.map(chapter => <article key={chapter.id}>
+          <button className="museum-story-card" onClick={() => inspect(chapter.works[0])}>
+            <span className="museum-work-image"><img src={asset(chapter.works[0].src)} alt="" loading="lazy" /></span>
+            <small>{String(chapter.number).padStart(2, "0")} / {formatDate(chapter.date)}</small>
+            <strong>{chapter.chapter}</strong><span className="museum-work-link">Читать историю ↗</span>
+          </button>
+          <button className="museum-work-jump" onClick={() => jump(chapter.works[0])}>Посмотреть в зале {chapter.room + 1} ↗</button>
+        </article>)}</div>
+        {!searchResults.length && <p className="museum-panel-intro">Истории не найдены. Попробуй другое слово или номер главы.</p>}
+      </>}
     </section></div>}
   </main>;
 }

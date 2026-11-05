@@ -73,3 +73,30 @@ button:focus-visible,a:focus-visible{outline:2px solid #b59053;outline-offset:5p
 @media(max-width:700px){.museum-header{padding:23px}.museum-header nav{gap:10px}.museum-private{display:none}.museum-header button{padding:10px 12px}.museum-brand{font-size:10px;letter-spacing:2px;gap:10px}.museum-mark{width:34px;height:40px;font-size:20px}.museum-brand small{font-size:7px}.museum-welcome{left:8%;bottom:20%;right:25px}.museum-welcome h1{font-size:clamp(64px,14vw,98px);letter-spacing:-2px}.museum-welcome>p{font-size:11px}.museum-eyebrow{font-size:7px;letter-spacing:2px}.museum-footer{left:23px;right:23px;bottom:23px;font-size:6px;letter-spacing:1.4px}.museum-footer i{padding:0 6px}.museum-panel{padding:65px 25px 35px}.museum-panel h2{font-size:42px}.museum-collection-grid{gap:25px 16px}.museum-collection-grid strong{font-size:19px}.museum-work-image{padding:12px}.museum-walk-hint{font-size:6px;gap:9px;letter-spacing:1px;bottom:60px}.museum-nearby{left:auto;right:20px;transform:none;min-width:0;width:44%;bottom:112px;padding:13px}.museum-nearby strong{font-size:19px}.museum-nearby small{font-size:6px;letter-spacing:1px}.museum-nearby>span{font-size:8px}}
 @media(max-height:600px){.museum-header{padding-top:18px}.museum-welcome{bottom:15%;}.museum-welcome h1{font-size:65px;margin:16px 0}.museum-welcome>p{margin-bottom:17px}.museum-footer{bottom:15px}.museum-reset{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.museum-room-nav{position:absolute;right:48px;top:113px;display:flex;align-items:center;gap:16px;padding:11px 14px;background:#292c256b;backdrop-filter:blur(9px);border:1px solid #f4eedf33;color:#f4eedf}
+.museum-room-nav>span{text-align:center;font-size:9px;letter-spacing:1.8px;min-width:130px}
+.museum-room-nav small{display:block;font-size:8px;letter-spacing:.5px;opacity:.7;margin-top:5px}
+.museum-room-nav button{background:none;border:0;color:inherit;font-size:19px;padding:5px}
+.museum-room-nav button:disabled{opacity:.25;cursor:default}
+.museum-search{display:block;margin-top:24px;font-size:10px;color:#80704e}
+.museum-search input{display:block;width:100%;margin-top:9px;background:#faf6ed;border:1px solid #c9bda7;border-radius:0;padding:13px 12px;color:#36382e;font:inherit;font-size:12px}
+.museum-search input:focus-visible{outline:2px solid #b59053;outline-offset:2px}
+.museum-result-count{font-size:10px;color:#8b7c60}
+.museum-collection-grid>article{min-width:0}
+.museum-story-card{display:flex;flex-direction:column;align-items:flex-start;width:100%;background:none;border:0;padding:0;text-align:left;color:inherit}
+.museum-story-card:hover img{transform:scale(1.04)}
+.museum-work-jump,.museum-view-story{border:1px solid #c9bda7;background:transparent;color:#75623e;font-size:9px;padding:9px 11px;margin-top:12px}
+.museum-story-navigation{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:24px 0 18px;border-top:1px solid #d5cdbd;border-bottom:1px solid #d5cdbd;padding:13px 0;font-size:10px}
+.museum-story-navigation button{border:0;background:none;padding:5px 0;font-size:10px;color:#75623e}
+.museum-story-navigation button:disabled{opacity:.3;cursor:default}
+.museum-story-media{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:20px 0 27px}
+.museum-story-media figure{margin:0;min-width:0}
+.museum-story-media .museum-story-image{margin:0;height:210px;width:100%;object-fit:contain}
+.museum-story-media figcaption{font-size:10px;color:#8b7c60;line-height:1.6;margin-top:9px}
+.museum-video-link{display:inline-block;font-size:10px;color:#75623e;margin-top:8px}
+@media(max-width:700px){.museum-room-nav{right:23px;top:92px;gap:9px;padding:8px 11px}.museum-room-nav>span{font-size:8px;min-width:110px}.museum-room-nav small{font-size:7px}.museum-story-media{gap:10px}.museum-story-media .museum-story-image{height:160px}.museum-story-navigation button{font-size:9px}}
+@media(max-height:600px){.museum-room-nav{top:90px}}
+
+.museum-walk-hint{max-width:calc(100% - 32px);justify-content:center;flex-wrap:wrap;white-space:normal;text-align:center;row-gap:7px}
+@media(max-width:700px){.museum-entry-help{max-width:290px;line-height:1.7}.museum-footer{display:grid;grid-template-columns:1fr 1fr;gap:14px;line-height:1.7}.museum-footer>span:last-child{text-align:right}.museum-brand small{letter-spacing:1.6px}.museum-story-navigation{flex-wrap:wrap}}

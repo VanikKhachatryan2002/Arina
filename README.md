@@ -49,6 +49,6 @@ Museum gallery:
 - Open `/museum.html` in development or `/Arina/museum.html` in production, or follow The Gallery on the home page.
 - Click Enter the gallery. WASD / arrow keys walk at 1.45 m/s; mouse looks around; Esc pauses. If pointer lock is unavailable, drag to look.
 - Touch screens use the arrow pad to walk and swipe the scene to look.
-- The collection contains both images from the six latest unique illustrated album chapters. Collection jumps to a painting; approach and look at a work, then press E to read its chapter.
+- Every book chapter appears in chronological order, six stories per room. Room arrows and the passages at either end move between rooms; Collection searches all chapters and opens the full text or jumps to its frames. Video chapters play in the reader. Only the current room's artwork is loaded, with textures released when leaving. New album chapters appear automatically.
 - Floor reflections can be disabled in Collection for lighter rendering. Mobile defaults to the lighter mode.
-- Run `node --test tools/test-museum-navigation.mjs` to verify movement speed and collision handling.
+- Run `npm run test:museum` to verify complete story coverage, room layout, movement speed, and collision handling.
