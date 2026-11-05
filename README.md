@@ -43,3 +43,12 @@ Particle love gift:
 - The invitation starts `audio/solamente-tu.mp3`; the music button pauses/resumes it.
 - The portrait outline in `assets/kiss-portrait-contours.png` guides the gathering particles. Replay restarts the animation; the letter opens separately.
 - Reduced motion shows the completed line drawing and promise immediately.
+
+Museum gallery:
+
+- Open `/museum.html` in development or `/Arina/museum.html` in production, or follow The Gallery on the home page.
+- Click Enter the gallery. WASD / arrow keys walk at 1.45 m/s; mouse looks around; Esc pauses. If pointer lock is unavailable, drag to look.
+- Touch screens use the arrow pad to walk and swipe the scene to look.
+- The collection contains both images from the six latest unique illustrated album chapters. Collection jumps to a painting; approach and look at a work, then press E to read its chapter.
+- Floor reflections can be disabled in Collection for lighter rendering. Mobile defaults to the lighter mode.
+- Run `node --test tools/test-museum-navigation.mjs` to verify movement speed and collision handling.
