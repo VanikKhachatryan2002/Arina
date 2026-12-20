@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from "react";
+import {VanikStyle} from "./VanikStyle.jsx";
 import {vanikBody} from "./VanikBody.mjs";
 import GardenPortrait from "./GardenPortrait.jsx";
 import {gardenMaterial,WinterOutfit} from "./GardenAppearance.jsx";
@@ -12,7 +13,7 @@ const sides=[-1,1];
 // The two Mint meshes are static. Bind their limbs in model space, including
 // blended weights at each bend. The GLTF loader cache stays untouched.
 function rig(source,cat,home,vanik){
-  let geometry=source.geometry.clone();
+  const geometry=source.geometry.clone();
   const joints=[];
   function bone(x,y,z,parent){
     const b=new THREE.Bone();
@@ -33,11 +34,11 @@ function rig(source,cat,home,vanik){
   });
   const positions=geometry.attributes.position;
   if(!cat){
-    // Vanik keeps only the animated hands and lower body from the base mesh.
+    // Arina's portrait replaces the head above the collar.
     const faces=geometry.index.array,keep=[];
     for(let i=0;i<faces.length;i+=3){
       const a=faces[i],b=faces[i+1],c=faces[i+2];
-      const limit=vanik?(Math.abs(positions.getX(a))>.25 ? .048 : .084):.656;
+      const limit=.656;
       if(Math.min(positions.getY(a),positions.getY(b),positions.getY(c))<limit)keep.push(a,b,c);
     }
     geometry.setIndex(keep);
@@ -46,11 +47,7 @@ function rig(source,cat,home,vanik){
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
     const side=x>0?1:0;
-    if(vanik&&!cat){
-      const hand=Math.abs(x)>.25&&y>-.19;
-      const width=1-.085*smooth(y,-.38,.02);
-      positions.setXYZ(i,hand?x:x*width,y,hand?z:z*(1-.17*smooth(y,-.22,.015)));
-    }else if(home&&!cat){
+    if(home&&!cat){
       const loose=y>.07 && y<.54 ? .095 : y<-.815 ? .12 : 0;
       positions.setXYZ(i,x*(1+loose*.45),y,z*(1+loose));
     }
@@ -77,25 +74,6 @@ function rig(source,cat,home,vanik){
   if(vanik)geometry.computeVertexNormals();
   geometry.setAttribute("skinIndex",new THREE.BufferAttribute(indices,4));
   geometry.setAttribute("skinWeight",new THREE.BufferAttribute(weights,4));
-  if(vanik&&!cat){
-    const top=vanikBody(home,limbs,joints);
-    const base=geometry;
-    geometry=new THREE.BufferGeometry();
-    // The indexed base contains discarded vertices. Compact it before joining the shirt.
-    const used=[...new Set(base.index.array)],mapping=new Map(used.map((i,k)=>[i,k]));
-    geometry.setIndex([...Array.from(base.index.array,i=>mapping.get(i)),...Array.from(top.index.array,i=>i+used.length)]);
-    for(const name of ["position","normal","skinWeight","skinIndex","uv"]){
-      const a=base.attributes[name],b=top.attributes[name];
-      const array=new a.array.constructor((used.length+top.attributes.position.count)*a.itemSize);
-      used.forEach((i,k)=>{
-        for(let j=0;j<a.itemSize;j++)array[k*a.itemSize+j]=a.getComponent(i,j);
-      });
-      if(name==="uv")array.fill(-1,used.length*a.itemSize);
-      if(b)array.set(b.array,used.length*a.itemSize);
-      geometry.setAttribute(name,new THREE.BufferAttribute(array,a.itemSize));
-    }
-    base.dispose();top.dispose();
-  }
   const mesh=new THREE.SkinnedMesh(geometry,gardenMaterial(source.material,cat,home,vanik));
   mesh.add(root);
   mesh.bind(new THREE.Skeleton(joints));
@@ -114,17 +92,23 @@ function DogNose({neck}){
   </group>;
 }
 
-function Figure({control,still,cat=false,home=false,vanik=false}){
-  const file=cat?"cat":"woman";
+function Figure({control,still,cat=false,home=false,vanik=false,portrait}){
+  const file=cat?"cat":vanik?"vanik":"woman";
   const model=useLoader(GLTFLoader,import.meta.env.BASE_URL+"assets/garden/"+file+".glb");
-  const {mesh,limbs,neck,tail}=useMemo(()=>rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik]);
+  const male=vanik&&!cat;
+  const modelRig=useMemo(()=>male?vanikBody(model.scene.children[0],home,portrait):
+    rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik,male,portrait]);
+  const {mesh,limbs,neck,tail,blink}=modelRig;
   const holder=useRef(),blend=useRef(0);
-  useEffect(()=>()=>{mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();},[mesh]);
+  useEffect(()=>()=>{if(male)modelRig.dispose();else{
+    mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();
+  }},[modelRig,male,mesh]);
   useFrame(({clock},dt)=>{
     const phase=cat?control.catPhase:control.phase;
     const speed=cat?control.catSpeed:control.speed;
     const amp=blend.current=still?0:THREE.MathUtils.damp(blend.current,Math.min(1,speed*1.4),14,dt);
     const t=still?0:clock.elapsedTime;
+    if(blink)blink.value=still?0:1-smooth(Math.abs((t+.29*Math.sin(t))%4.62-2.7),.022,.113);
     const stride=amp*Math.sin(phase);
     const run=cat?0:Math.max(0,speed-1);
     limbs.forEach(({upper,lower},i)=>{
@@ -138,7 +122,7 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
         lower.rotation.x=bend;
       }else{
         upper.rotation.x=-s*stride*(.29+run*.15);
-        upper.rotation.z=-sides[i%2]*.095;
+        upper.rotation.z=-sides[i%2]*(male ? .205 : .095);
         lower.rotation.x=-.14-amp*(.13+run*.48);
       }
     });
@@ -162,17 +146,18 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
     neck.rotation.y=.06*Math.sin(t*1.24)-stride*.05+.58*glance;
     neck.rotation.x=-.43*glance;
     holder.current.rotation.y=Math.PI+stride*.042;
-    holder.current.position.y=(cat ? .834:.956)+(cat ? .068:.027)*Math.abs(stride)+.004*Math.sin(t*2);
+    holder.current.position.y=(cat ? .834:male ? .948:.956)+(cat ? .068:.027)*Math.abs(stride)+.004*Math.sin(t*2);
     if(home&&cat){
       holder.current.position.y-=.37*(control.curl||0);
       neck.rotation.x+=.36*(control.curl||0)-.44*(control.pet||0);
     }
     if(tail)tail.rotation.y=vanik?.57*Math.sin(t*(control.pet?13:6)):.27*Math.sin(2*t)+stride*.12+(control.curl||0)*1.33;
   });
-  return <group scale={vanik?(cat ? .495 : 1):cat ? .31:.94}>
+  return <group scale={vanik?(cat ? .495 : .998):cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
-      {!cat && <GardenPortrait vanik={vanik} neck={neck} still={still}/>}
+      {vanik&&!cat&&<VanikStyle home={home}/>}
+      {!cat&&!vanik && <GardenPortrait neck={neck} still={still}/>}
       {vanik&&cat&&<DogNose neck={neck}/>}
       {vanik&&cat&&<mesh position={[0,.192,.354]} rotation={[1.05,0,0]}>
         <torusGeometry args={[.305,.033,8,32]}/>
@@ -183,8 +168,14 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
   </group>;
 }
 
+function Vanik(props){
+  const portrait=useLoader(THREE.TextureLoader,import.meta.env.BASE_URL+"photos/album/07/vanik-smile.webp");
+  portrait.colorSpace=THREE.SRGBColorSpace;
+  return <Figure {...props} portrait={portrait}/>;
+}
+
 export function Walker(props){
-  return <Figure {...props}/>;
+  return props.vanik?<Vanik {...props}/>:<Figure {...props}/>;
 }
 
 export function HouseCat(props){

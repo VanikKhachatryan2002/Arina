@@ -59,24 +59,9 @@ const dogColor=`
   }
 `;
 
-function menswear(home){
-  return `
-    vec3 cloth=${home?"vec3(.055,.18,.16)":"vec3(.059,.086,.145)"};
-    float weave=.94+.06*sin(p.y*670.+sin(p.x*270.));
-    bool hand=p.x>.29&&p.y<.021&&p.y>-.19;
-    bool coat=vMapUv.x<0.;
-    float knit=.9+.10*cos(p.x*1120.);
-    if((p.y>.598)||(p.y<.066&&p.x<.21)||(p.y<.07&&p.x>.25))weave*=knit*.83;
-    vec3 pants=vec3(.058,.064,.081);
-    diffuseColor.rgb=hand?vec3(.396,.196,.123):
-      p.y<-.818?vec3(.063,.033,.022):coat?cloth*weave:pants;
-    ${home?"":"if(coat&&p.x<.004&&p.z>.08)diffuseColor.rgb=vec3(.3);"}
-  `;
-}
-
 export function gardenMaterial(source,cat,home=false,vanik=false){
   const material=source.clone();
-  material.customProgramCacheKey=()=>vanik?(cat?"dog":home?"pine":"navy"):cat?"plush-grey":home?"knitted-cream":"chestnut";
+  material.customProgramCacheKey=()=>vanik?"dog":cat?"plush-grey":home?"knitted-cream":"chestnut";
   material.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec3 rest;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>","#include <begin_vertex>\nrest=position;"
@@ -87,7 +72,7 @@ export function gardenMaterial(source,cat,home=false,vanik=false){
         vec3 p=vec3(abs(rest.x),rest.yz);
         vec3 base=diffuseColor.rgb;
         float luma=dot(base,vec3(.2126,.7152,.0722));
-        ${vanik?(cat?dogColor:menswear(home)):cat?catColor:home?homeColor:portraitColor}
+        ${vanik?dogColor:cat?catColor:home?homeColor:portraitColor}
       }`
     );
   };

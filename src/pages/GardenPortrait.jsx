@@ -13,21 +13,8 @@ const sections=[
   [.93,.044,.036,-.071],[.944,.001,-.014,-.016]
 ];
 
-// The chin, jaw, cheekbones and temples follow the second portrait's outline.
-// The crown is 0.924 m above the hip, with the hip 0.956 m above the ground.
-const vanikSections=[
-  [.594,.068,.049,-.093],[.628,.065,.042,-.09],
-  [.65,.061,.036,-.09],[.664,.06,.046,-.092],
-  [.677,.047,.082,-.094],[.689,.059,.097,-.1],
-  [.71,.072,.096,-.111],[.739,.078,.094,-.119],
-  [.771,.081,.096,-.123],[.795,.081,.092,-.125],
-  [.822,.082,.099,-.123],[.853,.083,.095,-.114],
-  [.878,.081,.088,-.107],[.898,.072,.073,-.094],
-  [.916,.046,.045,-.068],[.924,.001,-.01,-.012]
-];
-
-function headGeometry(vanik){
-  const outline=vanik?vanikSections:sections;
+function headGeometry(){
+  const outline=sections;
   const cols=112,rows=100;
   const geometry=new THREE.PlaneGeometry(1,1,cols,rows);
   const position=geometry.attributes.position;
@@ -49,14 +36,7 @@ function headGeometry(vanik){
       const cheeks=.009*relief(.044,.77,.025,.019);
       const eyes=-.003*relief(.032,.799,.02,.011)+.004*relief(.034,.819,.025,.008);
       const lips=.006*relief(0,.729,.023,.009)+.003*relief(0,.719,.02,.006);
-      let depth=bridge+nose+cheeks+eyes+lips;
-      if(vanik){
-        const brow=.006*relief(.032,.811,.026,.011)-.005*relief(.032,.792,.021,.009);
-        const ridge=.013*relief(0,.775,.012,.029)+.014*relief(0,.755,.013,.011);
-        const nostril=.008*relief(.013,.752,.007,.006);
-        const jaw=.004*relief(0,.691,.026,.01)+.004*relief(.048,.769,.023,.018);
-        depth=brow+ridge+nostril+jaw+.006*relief(0,.72,.027,.011);
-      }
+      const depth=bridge+nose+cheeks+eyes+lips;
       const z=rear+(front-rear)*(1+c)*.5+face*depth;
       position.setXYZ(j*(cols+1)+i,x,y,z);
       const corner=relief(.023,.729,.014,.011)*face;
@@ -72,9 +52,9 @@ function headGeometry(vanik){
 
 // Project the existing portrait using the eye line as the horizontal axis.
 // Blend out before the photographed hair and background reach the temples.
-function portraitMaterial(map,vanik){
+function portraitMaterial(map){
   const material=new THREE.MeshStandardMaterial({map,roughness:.81});
-  material.customProgramCacheKey=()=>vanik?"vanik":"arina";
+  material.customProgramCacheKey=()=>"arina";
   const blink={value:0};
   material.userData.blink=blink;
   material.onBeforeCompile=shader=>{
@@ -126,70 +106,31 @@ function portraitMaterial(map,vanik){
         *smoothstep(-.007,.017,y-.55*max(0.,abs(rest.x)-.047));
       face*=1.-cheek;
       base=mix(base,skin,cheek*smoothstep(.006,.044,rest.z));
-      ${vanik?`
-      // Align the pupils, nose and mouth using the roll of the original photograph.
-      vec2 local=vec2(rest.x,.792-rest.y);
-      local.y-=.005*smoothstep(.042,.072,local.y);
-      vec2 atEye=vec2(abs(local.x)-.0315,local.y);
-      float lid=1.-smoothstep(.011,.018,abs(atEye.x));
-      local.y=mix(local.y,local.y<0.?-.008:.008,blink*lid*(1.-smoothstep(.005,.011,abs(local.y))));
-      vec2 samplePoint=vec2(565.,495.)+mat2(.98,.2,-.2,.98)*local*1910.;
-      vec3 portrait=texture2D(map,vec2(samplePoint.x/960.,1.-samplePoint.y/1280.),-.45).rgb;
-      float temple=smoothstep(.049,.08,abs(rest.x));
-      float grain=fract(sin(dot(floor(rest.xy*1430.)+floor(rest.z*955.),vec2(13.37,76.19)))*43758.);
-      float hairlineY=.861-.044*temple-.026*smoothstep(.057,.08,abs(rest.x));
-      hairlineY+=.003*sin(rest.x*57.)+.0015*sin(rest.x*180.);
-      float hairMask=max(smoothstep(hairlineY-.004,hairlineY+.003,rest.y+.003*grain),
-        1.-smoothstep(-.018,.027,rest.z));
-      hairMask*=smoothstep(.702,.759,rest.y);
-      hairMask=max(hairMask,smoothstep(.705,.762,rest.y)*(1.-smoothstep(-.093,-.034,rest.z)));
-      float jawEdge=.067-.03*smoothstep(.047,.115,local.y);
-      float forehead=.013*smoothstep(.027,.074,-local.y);
-      float fade=smoothstep(.02,.06,rest.z)
-        *(1.-smoothstep(jawEdge-.014-forehead,jawEdge-forehead,abs(local.x)))
-        *smoothstep(.676,.692,rest.y)*(1.-smoothstep(.852,.863,rest.y));
-      // Follow the photograph into the temples without projecting the wall behind him.
-      vec3 skinTone=vec3(.43,.215,.14);
-      vec3 tone=mix(skinTone,portrait*vec3(.89,.82,.75),fade);
-      float beardLine=.728+.037*temple-.018*exp(-pow(abs(rest.x)/.031,2.));
-      float stubble=(1.-smoothstep(beardLine-.014,beardLine+.009,rest.y))*smoothstep(.65,.684,rest.y);
-      tone*=1.-stubble*(.09+.21*grain);
-      tone*=.76+.24*smoothstep(.658,.694,rest.y);
-      float brush=sin(780.*(rest.y+.3*rest.x+.55*rest.z)+2.*sin(rest.x*74.));
-      vec3 black=vec3(.012,.011,.014)*(.64+.72*grain+.135*brush);
-      diffuseColor.rgb=mix(tone,black,hairMask);
-      `:`diffuseColor.rgb=mix(base,photo*vec3(.96,.926,.906),face);`}
-      `).replace("#include <opaque_fragment>",`
+      diffuseColor.rgb=mix(base,photo*vec3(.96,.926,.906),face);
+      `);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
         float fill=smoothstep(.637,.693,rest.y)*smoothstep(-.025,.051,rest.z);
-        outgoingLight=mix(outgoingLight,diffuseColor.rgb,${vanik?'.27':'.49'}*fill);
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.49*fill);
         #include <opaque_fragment>
       `);
   };
   return material;
 }
 
-export default function GardenPortrait({neck,still,vanik=false}){
-  const photo=useLoader(THREE.TextureLoader,import.meta.env.BASE_URL+(vanik?"photos/album/07/vanik-smile.webp":"photos/arina2.webp"));
+export default function GardenPortrait({neck,still}){
+  const photo=useLoader(THREE.TextureLoader,import.meta.env.BASE_URL+"photos/arina2.webp");
   photo.colorSpace=THREE.SRGBColorSpace;
-  const geometry=useMemo(()=>headGeometry(vanik),[vanik]);
-  const material=useMemo(()=>portraitMaterial(photo,vanik),[photo,vanik]);
+  const geometry=useMemo(headGeometry,[]);
+  const material=useMemo(()=>portraitMaterial(photo),[photo]);
   const pivot=useRef(),head=useRef();
   useFrame(({clock})=>{
     pivot.current.quaternion.copy(neck.quaternion);
     const t=still?0:clock.elapsedTime;
     const beat=(t+.36*Math.sin(.67*t))%4.7;
     material.userData.blink.value=still?0:1-THREE.MathUtils.smoothstep(Math.abs(beat-2.8),.026,.126);
-    head.current.morphTargetInfluences[0]=vanik?0:.18+.15*Math.sin(.83*t);
+    head.current.morphTargetInfluences[0]=.18+.15*Math.sin(.83*t);
   });
   return <group ref={pivot} position={[0,.62,0]}>
-    {vanik&&[-1,1].map(side=><group key={side} position={[side*.08,.157,-.008]} rotation={[.12,side*.43,0]}>
-      <mesh scale={[.011,.029,.015]}>
-        <sphereGeometry args={[1,16,16]}/><meshStandardMaterial color="#b6785d"/>
-      </mesh>
-      <mesh position={[side*.008,.003,0]} rotation={[0,Math.PI/2,0]} scale={[.009,.02,.008]}>
-        <torusGeometry args={[1,.29,8,18]}/><meshStandardMaterial color="#bc8066"/>
-      </mesh>
-    </group>)}
     <mesh ref={head} position={[0,-.62,0]} args={[geometry,material]} castShadow/>
   </group>;
 }
