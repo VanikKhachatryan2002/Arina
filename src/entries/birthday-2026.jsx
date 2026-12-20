@@ -1,0 +1,131 @@
+import React, {lazy, Suspense, useEffect, useRef, useState} from "react";
+import {createRoot} from "react-dom/client";
+import "../styles/birthday-2026.css";
+
+const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
+const letter = `В этот день мне хочется пожелать тебе немного больше тепла, немного больше спокойствия и как можно больше добрых мгновений в жизни.
+
+Я понимаю, что сейчас тебе может быть особенно тяжело. И тебе совсем не обязательно сегодня улыбаться или делать вид, что всё хорошо.
+
+Я просто захотел сделать для тебя что-то маленькое и доброе.
+
+Ты однажды рассказывала мне, как сделала маленьких котят, чтобы подарить радость ребёнку. Мне запомнилось, с какой нежностью и заботой ты это делала.
+
+И сегодня один маленький котёнок пришёл к тебе. Он немножко неуклюжий, очень любит объятия и совершенно не умеет писать поздравления, поэтому попросил меня помочь.
+
+Пусть в твоей жизни всегда остаётся место для маленьких чудес. Пусть рядом будут люди, которые умеют слышать тебя даже в тишине.
+
+Желаю тебе здоровья, душевного покоя и бережного отношения к себе.
+
+Спасибо тебе за то, что ты есть в этом мире.
+
+Береги себя, Арина.`;
+
+const wishes = [
+  "Пусть у тебя всегда будет место, где тебе спокойно.",
+  "Пусть рядом будут люди, с которыми можно быть собой.",
+  "Пусть жизнь бережно относится к твоему доброму сердцу.",
+  "Пусть однажды твои самые заветные мечты станут реальностью.",
+];
+const places = ["Домик", "У камина", "Зимний сад"];
+const gifts = ["🧸 Объятия", "☕ Какао", "🌷 Цветы", "✉ Письмо"];
+
+function Backup({place}) {
+  return <div className="backup" aria-hidden="true">{["🌲 🏡 🌲","🪵 🔥 🎁","🌷 🌼 🌻"][place]}<br/>🐈</div>;
+}
+class SafeScene extends React.Component {
+  state = { failed:false };
+  static getDerivedStateFromError() {return {failed:true};}
+  render() {return this.state.failed ? this.props.backup : this.props.children;}
+}
+
+function Surprise({card,setCard,go}) {
+  const ref = useRef(null);
+  const [sweets,add] = useState(0);
+  useEffect(()=>{
+    const dialog = ref.current;
+    dialog.showModal();
+    return ()=> dialog.close();
+  },[]);
+  useEffect(()=>{ref.current.scrollTop=0;ref.current.focus();},[card]);
+  return <dialog ref={ref} aria-labelledby="caption" onCancel={()=>setCard(null)}
+    onClick={e=>{if(e.target===ref.current)setCard(null);}}>
+    <article>
+      <button className="close" aria-label="Закрыть" onClick={()=>setCard(null)}>×</button>
+      {card==="box" && <>
+        <div className="big">🎁</div>
+        <h2 id="caption">Маленькие радости</h2>
+        <div className="choices">{gifts.map((name,i)=><button key={name} onClick={()=>i===2?go(2):setCard(i)}>{name}</button>)}</div>
+      </>}
+      {card===0 && <>
+        <div className="big hug">🧸</div>
+        <h2 id="caption">От мишки</h2>
+        <p>Если сегодня тебе хочется объятий, я здесь. У меня даже лапки для этого есть.</p>
+      </>}
+      {card===1 && <>
+        <div className="big">☕</div>
+        <h2 id="caption">Чашечка тепла</h2>
+        <p aria-live="polite">{["Горячее какао для Арины.","Одна зефирка…","Ещё одна…","Теперь в самый раз!"][sweets]}</p>
+        <div className="mallows" aria-hidden="true">{"🤍".repeat(sweets)}</div>
+        <button onClick={()=>add((sweets+1)%4)}>{sweets===3?"Ещё чашечку":"Добавить зефирку"}</button>
+      </>}
+      {card===3 && <div className="letter">
+        <small>22 декабря 2026 года</small>
+        <h2 id="caption">Арина, с днём рождения. 🤍</h2>
+        {letter.split("\n\n").map(p=><p key={p}>{p}</p>)}
+        <p><i>С теплом,<br/>Ваник 🤍</i></p>
+      </div>}
+      {card!=="box" && <button className="return" onClick={()=>setCard("box")}>К подаркам</button>}
+    </article>
+  </dialog>;
+}
+
+function Birthday(){
+  const [place,setPlace] = useState(0);
+  const [pet,setPet] = useState(false);
+  const [card,setCard] = useState(null);
+  const [flower,pick] = useState(-1);
+  const [still,pause] = useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const timer = useRef();
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  function onPet(){
+    clearTimeout(timer.current);
+    setPet(true);
+    timer.current=setTimeout(()=>setPet(false),3000);
+  }
+  function go(i){
+    setPlace(i);
+    setCard(null);
+    setPet(false);
+  }
+  const show = ()=>setCard("box");
+  const backup = <Backup place={place}/>;
+  return <main className={"winter place-"+place+(still?" still":"")}>
+    <div className="world" aria-hidden="true">
+      <SafeScene backup={backup}>
+        <Suspense fallback={backup}>
+          <WinterGift {...{place,pet,onPet,still,show,flower,pick:i=>{setPet(false);pick(i);},backup}} open={card==="box"} enter={()=>go(1)}/>
+        </Suspense>
+      </SafeScene>
+    </div>
+    <header>
+      <small>✧　22 декабря 2026　✧</small>
+      <h1>{["Немного тепла для Арины","У тёплого камина","Сад тихих чудес"][place]}</h1>
+    </header>
+    <button className="pause" aria-label={still?"Включить движение":"Остановить движение"} onClick={()=>pause(!still)}>{still?"▷":"Ⅱ"}</button>
+    <footer>
+      <div role="status">{pet?"Мур-р-р… Спасибо за ласку, Арина!":place===2?(wishes[flower]||"Коснись цветка, чтобы он распустился."):place===1?"Котёнок кое-что для тебя приготовил.":"Котёнок приглашает тебя в гости."}</div>
+      <div className="actions">
+        {place===2 ? wishes.map((w,i)=><button key={i} aria-label={["Розовый цветок","Белый цветок","Сиреневый цветок","Золотой цветок"][i]} aria-pressed={flower===i} onClick={()=>{setPet(false);pick(i);}}>{<span aria-hidden="true" style={{color:["#ff98bb","#fffadc","#cca8ff","#ffd078"][i],fontSize:25}}>✿</span>}</button>):
+        <button className="primary" onClick={place===0?()=>go(1):show}>{place===0?"Войти в домик":"Открыть подарок"}　→</button>}
+        <button onClick={onPet} aria-label="Погладить котёнка" title="Погладить котёнка">🐾</button>
+      </div>
+      <nav aria-label="Прогулка">
+        {places.map((name,i)=><button key={name} aria-current={place===i?"location":undefined} onClick={()=>go(i)}>{name}</button>)}
+        <button onClick={()=>setCard(3)}>Письмо</button>
+      </nav>
+    </footer>
+    {card!==null && <Surprise {...{card,setCard,go}}/>}
+  </main>;
+}
+createRoot(document.getElementById("root")).render(<Birthday/>);
