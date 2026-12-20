@@ -97,8 +97,12 @@ function portraitMaterial(map){
       // Exclude the photo background outside the crown and under the jaw.
       float width=.075-.034*smoothstep(.047,.1,y)-.018*smoothstep(.024,.077,-y);
       face*=1.-smoothstep(width-.011,width,abs(rest.x));
-      // Keep stray locks out of the lower cheek and jaw.
-      face*=1.-smoothstep(.041,.063,abs(rest.x))*smoothstep(.013,.042,y);
+      // Feather the photographed hair out along the cheek, following the jaw.
+      float cheekEdge=.055-.021*smoothstep(.022,.082,y);
+      float cheek=smoothstep(cheekEdge-.009,cheekEdge+.004,abs(rest.x))
+        *smoothstep(-.007,.017,y-.55*max(0.,abs(rest.x)-.047));
+      face*=1.-cheek;
+      base=mix(base,skin,cheek*smoothstep(.006,.044,rest.z));
       diffuseColor.rgb=mix(base,photo*vec3(.96,.926,.906),face);
       `).replace("#include <opaque_fragment>",`
         float fill=smoothstep(.637,.693,rest.y)*smoothstep(-.025,.051,rest.z);
