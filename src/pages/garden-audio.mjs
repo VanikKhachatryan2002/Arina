@@ -1,6 +1,7 @@
 // Quiet, locally synthesized water, birds and footfalls. Start only on a user gesture.
 export function gardenAudio(){
-  const audio=new AudioContext();
+  const Context=window.AudioContext||window.webkitAudioContext;
+  const audio=new Context();
   const noise=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
   const samples=noise.getChannelData(0);
   for(let i=0;i<samples.length;i++)samples[i]=2*Math.random()-1;

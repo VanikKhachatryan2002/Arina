@@ -1,0 +1,15 @@
+Garden walk assets, adapted for the browser.
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Mint
+https://mint.gg/free-3d-models/realistic-female-character
+https://mint.gg/free-3d-models/realistic-kitten
+Textures resized and recompressed. Procedural rig and animation in GardenCharacters.jsx.
+
+Poly Haven https://polyhaven.com/license
+https://polyhaven.com/a/snowy_forest
+https://polyhaven.com/a/cobblestone_floor_08
+https://polyhaven.com/a/wood_table_001
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/flower_gazania
+Panorama tone-mapped to JPEG, textures resized, plant meshes selected for instancing.

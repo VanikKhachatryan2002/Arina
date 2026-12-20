@@ -1,6 +1,7 @@
 import React, {useEffect, useLayoutEffect, useMemo, useRef} from "react";
-import {useFrame} from "@react-three/fiber";
+import {useFrame,useLoader} from "@react-three/fiber";
 import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {Reflector} from "three/examples/jsm/objects/Reflector.js";
 import {Ball, Piece, row} from "./WinterGift.jsx";
 
@@ -33,26 +34,60 @@ function halo(ctx){
   ctx.fillRect(0,0,512,512);
 }
 
-function oak(ctx){
-  const random=seeded();
-  for(let i=0;i<12;i++){
-    const y=i*512/12;
-    ctx.fillStyle=["#845037","#976046","#88553b","#976348"][i%4];
-    ctx.fillRect(0,y,512,43);
-    for(let j=0;j<165;j++){
-      const offset=y+random()*42;
-      const x=random()*590-100;
-      ctx.fillStyle=random()<.45?"#34150a32":"#ffd99d21";
-      ctx.beginPath();
-      ctx.ellipse(x,offset,random()*140,random()*.68,random()*.02,0,Math.PI*2);
-      ctx.fill();
+const path=import.meta.env.BASE_URL+"assets/garden/";
+
+function Landscape(){
+  const forest=useLoader(THREE.TextureLoader,path+"forest.jpg");
+  forest.colorSpace=THREE.SRGBColorSpace;
+  return <mesh scale={[-1,1,1]} rotation={[0,.93,0]}>
+    <sphereGeometry args={[48,48,24]}/>
+    <meshBasicMaterial map={forest} color="#56688a" side={THREE.BackSide} fog={false}/>
+  </mesh>;
+}
+
+function PathSurface({name,z,length}){
+  const [map,normal,arm]=useLoader(THREE.TextureLoader,["","-normal","-arm"].map(s=>path+name+s+".jpg"));
+  const maps=useMemo(()=>[map,normal,arm].map((image,i)=>{
+    const texture=image.clone();
+    texture.wrapT=texture.wrapS=THREE.RepeatWrapping;
+    texture.repeat.set(name==="stone"?1.8:1,length/(name==="stone"?2.3:3));
+    texture.anisotropy=4;
+    texture.colorSpace=i===0?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    texture.needsUpdate=true;
+    return texture;
+  }),[map,normal,arm,name,length]);
+  useEffect(()=>()=>maps.forEach(t=>t.dispose()),[maps]);
+  return <mesh position={[0,.001,z]} rotation={[-Math.PI/2,0,0]} receiveShadow>
+    <planeGeometry args={[4.08,length]}/>
+    <meshStandardMaterial map={maps[0]} normalMap={maps[1]} aoMap={maps[2]} roughnessMap={maps[2]}
+      roughness={name==="stone" ? .66 : .84} color={name==="stone"?"#9993a1":"#fff4df"}/>
+  </mesh>;
+}
+
+function Border({name,count}){
+  const model=useLoader(GLTFLoader,path+name+".glb");
+  const source=model.scene.children.find(o=>o.isMesh);
+  const ref=useRef();
+  useLayoutEffect(()=>{
+    const random=seeded(),tmp=new THREE.Object3D(),box=new THREE.Box3().setFromObject(source);
+    const bounds=box.getSize(new THREE.Vector3());
+    const center=box.getCenter(new THREE.Vector3());
+    for(let i=0;i<count;i++){
+      const z=(i%2?1.3:-15)+random()*(i%2?9:11);
+      const height=(name==="fern" ? .58:.39)+random()*.36;
+      const x=(i%4<2?-1:1)*(2.25+random()*1.56);
+      const scale=height/bounds.y;
+      tmp.position.set(x,0,z);
+      tmp.scale.setScalar(scale);
+      tmp.rotation.y=random()*Math.PI*2;
+      tmp.updateMatrix();
+      const matrix=tmp.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(-center.x,-box.min.y,-center.z)).multiply(source.matrixWorld);
+      ref.current.setMatrixAt(i,matrix);
     }
-    ctx.fillStyle="#381e18";ctx.fillRect(0,y,512,1.7);
-    ctx.fillStyle="#da996c";ctx.fillRect(0,y+1.7,512,.9);
-    for(const x of [13,499]){
-      ctx.beginPath();ctx.arc(x,y+21,1.9,0,Math.PI*2);ctx.fill();
-    }
-  }
+    ref.current.instanceMatrix.needsUpdate=true;
+    ref.current.computeBoundingSphere();
+  },[source,count,name]);
+  return <instancedMesh ref={ref} args={[source.geometry,source.material,count]} receiveShadow dispose={null}/>;
 }
 
 function Glow({map,p,size,color="#ffad50",opacity=.75}){
@@ -69,7 +104,7 @@ function botanicalShape(leaf,detail=false){
     const t=pos.getY(i)+.5, u=pos.getX(i)*2;
     const w=leaf?Math.sin(Math.PI*t)*.27:Math.pow(Math.sin(Math.PI*t),.43)*.57;
     const curve=u*u*Math.sin(Math.PI*t);
-    pos.setXYZ(i,u*w,t-(leaf?.48:.21)*t*t-.036*curve,leaf?t*t+.09*Math.abs(u):.52*t*t-.135*curve);
+    pos.setXYZ(i,u*w,t-(leaf ? .48:.21)*t*t-.036*curve,leaf?t*t+.09*Math.abs(u):.52*t*t-.135*curve);
   }
   grid.computeVertexNormals();
   return grid;
@@ -105,11 +140,11 @@ function blossom(list,x,y,z,size,color,count=13){
   }
 }
 
-function Flowerbeds({high,geo}){
+function Flowerbeds({high,eco,geo}){
   const beds=useMemo(()=>{
-    const random=seeded(), leaves=[],petals=[],stems=[],lights=[],trees=[];
+    const random=seeded(), leaves=[],petals=[],stems=[],lights=[];
     for(const s of sides){
-      for(let i=0;i<(high?375:195);i++){
+      for(let i=0;i<(high?330:eco?105:190);i++){
         const z=random()*32-19, depth=random();
         if(z<1.1 && z>-3.5)continue;
         const x=s*(2.13+depth*3.6), h=.36+random()*.44+depth*.7;
@@ -124,28 +159,20 @@ function Flowerbeds({high,geo}){
           for(let j=0;j<9;j++)petals.push([x,h+j*.036,z,.068,.083,.075,"#ab8ada",j*2.4,.66]);
         }else blossom(petals,x,h,z,.105+random()*.11,color,i%3?11:6);
       }
-      for(let j=0;j<19;j++){
-        const x=s*(7+random()*4),z=j*2-21,h=2+random()*5;
-        for(let k=0;k<4;k++){
-          const w=1.65-k*.25;
-          trees.push([x,h*(.2+.21*k),z,w,h*.52,w,"#132d3c"]);
-          trees.push([x,h*(.24+.21*k),z,w*.93,h*.5,w*.93,"#94acc6"]);
-        }
-      }
       for(let i=0;i<128;i++){
         const z=13-i*.25;
         lights.push([s*2.35,3.93+.39*Math.cos((z-1)*Math.PI/2),z,.033,.033,.033,"#ffdb93"]);
       }
       for(let i=0;i<320;i++)lights.push([s*random()*24,random()*19+1,random()*48-28,.022,.022,.022,"#fff5dc"]);
     }
-    return {leaves,petals,stems,lights,trees};
-  },[high]);
+    return {leaves,petals,stems,lights};
+  },[high,eco]);
   return <>
     <Batch geometry={geo.leaf} items={beds.leaves}/>
     <Batch geometry={geo.petal} items={beds.petals}/>
     <Batch geometry={geo.stem} items={beds.stems}/>
     <Batch geometry={geo.dot} items={beds.lights} shine/>
-    <Batch geometry={geo.pine} items={beds.trees}/>
+    <Border name="fern" count={high?54:eco?16:31}/><Border name="gazania" count={high?112:eco?40:68}/>
   </>;
 }
 
@@ -172,7 +199,7 @@ function WishRose({index,position,color,selected,pick,still,geo,map}){
 }
 
 function Bridge({high,still,map}){
-  const wood=useTexture(oak);
+
   const water=useMemo(()=>{
     if(!high)return null;
     const shader=Reflector.ReflectorShader;
@@ -188,14 +215,11 @@ function Bridge({high,still,map}){
   },[high]);
   useEffect(()=>()=>{if(water){water.geometry.dispose();water.dispose();}},[water]);
   useFrame(({clock})=>{if(water&&!still)water.material.uniforms.phase=clock.elapsedTime*2;});
-  wood.wrapT=THREE.RepeatWrapping;
-  wood.repeat.y=11;
-  wood.anisotropy=4;
   return <>
-    <mesh position={[0,0,-3]} rotation={[-Math.PI/2,0,0]} receiveShadow>
-      <planeGeometry args={[4.08,32]}/>
-      <meshStandardMaterial map={wood} bumpMap={wood} bumpScale={.045} roughness={.53}/>
-    </mesh>
+    <PathSurface name="stone" z={6.9} length={12.2}/>
+    <PathSurface name="stone" z={-10.8} length={14.4}/>
+    <PathSurface name="oak" z={-1.4} length={4.4}/>
+    {row(18,i=><Piece p={[0,.002,-3.6+i*.25]} s={[4,.002,.009]} c="#311f1a"/>)}
     <Piece p={[0,-.12,-3]} s={[4.06,.22,32]} c="#422922"/>
     {[-10.6,8.2].map(z=><Piece key={z} p={[0,-.31,z]} s={[12,.57,14]} c="#193934"/>)}
     {water?<primitive object={water} position={[0,-.24,-1.2]} rotation={[-Math.PI/2,0,0]}/>:
@@ -215,13 +239,25 @@ function Bridge({high,still,map}){
 
 function Pavilion({map,still,geo,pick}){
   const note=useRef();
-  const roses=useMemo(()=>{
-    const items=[];
+  const {roses,greens}=useMemo(()=>{
+    const items=[],greens=[];
+    const random=seeded();
+    for(const side of sides){
+      for(let i=0;i<38;i++){
+        const angle=i*2.4,r=Math.sqrt(random())*.47;
+        const x=.83*side+Math.sin(angle)*r,z=-1.53+Math.cos(angle)*r;
+        const h=1.54-r*.6+.2*random();
+        blossom(items,x,h,z,.17,"#fff4e4");
+        for(let j=0;j<5;j++){
+          greens.push([x,.86+(h-.9)*j*.2,z,.35,.36,.33,j%2?"#21503b":"#437242",angle+j*2.4,.12]);
+        }
+      }
+    }
     for(let j=0;j<54;j++){
       const t=j*2*Math.PI/54;
       blossom(items,2.52*Math.cos(t),3.1+.09*Math.sin(t*6),2.52*Math.sin(t),.2,"#ffefd9");
     }
-    return items;
+    return {roses:items,greens};
   },[]);
   useFrame(({clock})=>{if(!still)note.current.position.y=2.19+.055*Math.sin(clock.elapsedTime*2);});
   return <group position={[0,0,-15]}>
@@ -236,16 +272,13 @@ function Pavilion({map,still,geo,pick}){
     {sides.map(s=><group key={s} position={[s*.83,0,-1.53]}>
       <Piece kind="pillar" p={[0,.43,0]} s={[.46,.86,.46]} c="#ac7754"/>
       <Piece kind="pillar" p={[0,.86,0]} s={[.52,.13,.52]} c={brass}/>
-      {row(7,i=><group position={[.34*Math.cos(i),1,.34*Math.sin(i)]}>
-        <Ball p={[0,.17,0]} s={[.16,.43,.16]} c="#275a39"/>
-        <Ball p={[0,.53+.14*Math.sin(i*3),0]} s={.174} c="#fff5df"/>
       </group>)}
-    </group>)}
     <Piece kind="pillar" p={[0,3.23,0]} s={[2.66,.18,2.66]} c={brass}/>
     <mesh position={[0,3.32,0]} scale={[1,.57,1]}>
       <sphereGeometry args={[2.6,32,16,0,Math.PI*2,0,Math.PI/2]}/>
       <meshStandardMaterial color="#296360" side={THREE.DoubleSide}/>
     </mesh>
+    <Batch items={greens} geometry={geo.leaf}/>
     <Batch items={roses} geometry={geo.petal}/>
     <Ball p={[0,4.92,0]} s={.16} c={brass}/>
     <pointLight position={[0,2.58,.64]} color="#ffb862" intensity={8} distance={6}/>
@@ -307,25 +340,27 @@ function Life({still,map,high}){
   </>;
 }
 
-export default function Conservatory({high,still,stops,palette,pick,selected}){
+export default function Conservatory({high,eco,still,stops,palette,pick,selected}){
   const map=useTexture(halo);
   const geo=useMemo(()=>({
     leaf:botanicalShape(true),petal:botanicalShape(false),rose:botanicalShape(false,true),
-    stem:new THREE.CylinderGeometry(1,1,1,5),pine:new THREE.ConeGeometry(1,1,10),
+    stem:new THREE.CylinderGeometry(1,1,1,5),
     dot:new THREE.OctahedronGeometry(1)
   }),[]);
   useEffect(()=>()=>Object.values(geo).forEach(g=>g.dispose()),[geo]);
   return <>
+    <Landscape/>
     <color attach="background" args={["#0d1732"]}/>
-    <fog attach="fog" args={["#454763",9,38]}/>
-    <hemisphereLight args={["#c5d9ff","#f5b197",1.06]}/>
-    <directionalLight castShadow={high} position={[-7,12,4]} intensity={1.7} color="#ffe3c7"
+    <fog attach="fog" args={["#3c4c65",10,44]}/>
+    <hemisphereLight args={["#c3dfff","#d5a4bd",1.3]}/>
+    <directionalLight castShadow={high} position={[-7,12,4]} intensity={1.36} color="#cde3ff"
       shadow-mapSize={[1024,1024]} shadow-camera-left={-13} shadow-camera-right={13}
       shadow-camera-top={14} shadow-camera-bottom={-14} shadow-normalBias={.025}/>
     <mesh position={[0,7,-25]}><sphereGeometry args={[1.6,32,20]}/><meshBasicMaterial color="#fff2ce" fog={false}/></mesh>
     <Glow p={[0,7,-23]} size={10} color="#ffefdb" map={map}/>
+    {!eco && row(4,i=><pointLight position={[i%2?1.93:-1.93,1.56,5-i*4]} intensity={5.6} distance={5.4} decay={1.65} color="#ffb456"/>)}
     <Bridge high={high} still={still} map={map}/>
-    <Flowerbeds high={high} geo={geo}/>
+    <Flowerbeds high={high} geo={geo} eco={eco}/>
     <Life still={still} map={map} high={high}/>
     <Pavilion pick={pick} still={still} map={map} geo={geo}/>
     <mesh position={[0,4,-3]} rotation={[Math.PI/2,0,0]} scale={[1,1,.55]}>

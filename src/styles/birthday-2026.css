@@ -163,3 +163,29 @@ article p {font:19px/1.58 Georgia,serif}
   .walk .guide {top:65px;font-size:14px;padding:5px 10px;width:60%}
   .walk .guide span {display:none}
 }
+
+.run-toggle {
+  position:absolute;
+  bottom:max(116px,calc(env(safe-area-inset-bottom) + 88px));
+  right:max(18px,env(safe-area-inset-right));
+}
+.run-toggle[aria-pressed=true] {border-color:#ffda9e;color:#ffe1b3}
+.walk {touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(max-height:480px) {
+  .walk .run-toggle {bottom:calc(62px + env(safe-area-inset-bottom))}
+  .walk .wish {bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+
+.garden-loading {
+  position:absolute;inset:0;z-index:1;display:grid;place-items:center;
+  background:radial-gradient(ellipse at center,#303d60,#10152c);
+  color:#fff2cd;font:italic 22px Georgia,serif;
+}
+.walk .leave {z-index:2}
+@media (orientation:portrait) {
+  .run-toggle {bottom:max(10px,env(safe-area-inset-bottom))}
+  .walk .wish {bottom:calc(max(10px,env(safe-area-inset-bottom)) + 53px)}
+}
+@media (max-width:375px) {
+  .walk .wish,.walk .run-toggle {font-size:13px;padding:0 9px}
+}
