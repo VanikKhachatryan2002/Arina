@@ -1,18 +1,21 @@
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {Canvas, useFrame} from "@react-three/fiber";
 import * as THREE from "three";
+import Conservatory from "./Conservatory.jsx";
+import {gardenAudio} from "./garden-audio.mjs";
 import {joystickVector} from "./museum-input.mjs";
 import {Ball, Piece, row} from "./WinterGift.jsx";
 
 const sides = [-1,1];
 const palette = ["#ff91b4","#fff9df","#cba2ff","#ffbe58"];
 const stops = [[-2.25,4],[2.25,-1],[-2.25,-6],[2.25,-11]];
-const brass = "#dfaa61", teal = "#226164";
+const brass = "#dfaa61";
 const fabric = "#b63d63", hair = "#562c2a", cream = "#fff4dd";
 
 function Girl({control, still, onNear}) {
   const body = useRef(), coat = useRef(), legs = useRef([]), arms = useRef([]);
-  const step = useRef(0), near = useRef(-1);
+  const step = useRef(0), near = useRef(-1), curls=useRef(), knees=useRef([]);
+  useEffect(()=>body.current.traverse(obj=>{if(obj.isMesh)obj.castShadow=true;}),[]);
   useFrame(({camera}, delta)=>{
     const dt = Math.min(delta,.09);
     const {keys, stick} = control;
@@ -32,28 +35,38 @@ function Girl({control, still, onNear}) {
       const diff = Math.atan2(-dx,-dz)-body.current.rotation.y;
       body.current.rotation.y += Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(dt*13,1);
     }
+    control.x=p.x;
+    control.z=p.z;
+    const previousStep=Math.floor(step.current/Math.PI);
     step.current += distance*5.4;
+    control.audio?.update(p.z,previousStep!==Math.floor(step.current/Math.PI));
     const swing = !still && distance ? Math.sin(step.current)*.46 : 0;
-    coat.current.position.y = Math.abs(swing)*.064;
+    coat.current.position.y = Math.abs(swing)*.052;
+    coat.current.rotation.y = swing*.105;
+    curls.current.rotation.z = swing*.095;
     sides.forEach((s,i)=>{
       legs.current[i].rotation.x = s*swing;
+      knees.current[i].rotation.x = swing ? -.47*Math.max(0,s*Math.cos(step.current)) : 0;
       arms.current[i].rotation.x = -s*swing*.78;
     });
-    const id = stops.findIndex(([a,b])=>Math.hypot(a-p.x,b-p.z)<3.14);
+    const id = p.z < -12.35 ? 4 : stops.findIndex(([a,b])=>Math.hypot(a-p.x,b-p.z)<3.14);
     if(id!==near.current){near.current=id;onNear(id);}
-    const radius = camera.aspect<.8 ? 4.25 : 3.65;
-    camera.position.set(p.x+radius*sin,2.02,p.z+radius*cos);
+    const radius = camera.aspect<.8 ? 4.95 : 3.85;
+    camera.position.set(p.x+radius*sin,2.36,p.z+radius*cos);
     camera.lookAt(p.x,1.22,p.z);
   });
   return <group ref={body} position={[0,0,8]}>
-    <Ball p={[0,.012,0]} s={[.39,.009,.28]} c="#775f66"/>
+    <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]} scale={[.36,.24,1]}>
+      <circleGeometry args={[1,32]}/><meshBasicMaterial transparent opacity={.28} color="#2a111f" depthWrite={false}/>
+    </mesh>
     <group ref={coat}>
       {sides.map((s,i)=><group key={s}>
         <group ref={el=>legs.current[i]=el} position={[s*.115,.74,0]}>
           <Piece kind="pillar" p={[0,-.31,0]} s={[.081,.62,.083]} c="#372c43"/>
-          <Piece kind="pillar" p={[0,-.51,0]} s={[.098,.33,.104]} c="#623535"/>
-          <Ball p={[0,-.645,-.04]} s={[.109,.095,.169]} c="#43242a"/>
-          <Ball p={[0,-.37,0]} s={[.106,.036,.113]} c={cream}/>
+          <group ref={el=>knees.current[i]=el} position={[0,-.34,0]}>
+          <Piece kind="pillar" p={[0,-.17,0]} s={[.098,.33,.104]} c="#623535"/>
+          <Ball p={[0,-.305,-.04]} s={[.109,.095,.169]} c="#43242a"/>
+          <Ball p={[0,-.03,0]} s={[.106,.036,.113]} c={cream}/></group>
         </group>
         <group ref={el=>arms.current[i]=el} position={[s*.206,1.22,0]} rotation={[0,0,s*.14]}>
           <Ball p={[0,-.22,0]} s={[.093,.295,.106]} c={fabric}/>
@@ -75,9 +88,23 @@ function Girl({control, still, onNear}) {
         <Ball p={[s*.087,1.56,-.238]} s={[.021,.029,.02]} c="#33202c"/>
         <Ball p={[s*.126,1.501,-.207]} s={[.036,.019,.015]} c="#ee8b83"/>
         <Ball p={[s*.198,1.54,-.076]} s={[.06,.239,.12]} c={hair}/>
-        <Ball p={[s*.139,1.205,.213]} r={[0,0,-s*.28]} s={[.121,.301,.093]} c={hair}/>
         <Ball p={[s*.084,1.428,.288]} r={[0,0,s*.3]} s={[.11,.067,.049]} c="#eb5671"/>
       </group>)}
+      <group ref={curls} position={[0,1.44,.196]}>
+        {row(13,i=>{
+          const x=(i-6)*.029;
+          const curve=new THREE.CatmullRomCurve3([
+            new THREE.Vector3(x,.16,0),new THREE.Vector3(x*.89,-.04,.046),
+            new THREE.Vector3(x*1.27,-.27,.04+.022*Math.sin(i)),
+            new THREE.Vector3(x*.94,-.44,.086),
+            new THREE.Vector3(x*1.16,-.56+.047*Math.sin(i),.047)
+          ]);
+          return <mesh><tubeGeometry args={[curve,14,.033,6,false]}/>
+            <meshStandardMaterial color={i%3===1?"#68342b":"#492520"} roughness={.47}/>
+          </mesh>;
+        })}
+      </group>
+      {row(3,i=><Ball p={[0,.82-i*.119,-.22-i*.031]} s={.021} c={brass}/>)}
       <mesh position={[0,1.5,-.25]} rotation={[0,0,-Math.PI*.8]}>
         <torusGeometry args={[.042,.007,6,14,Math.PI*.6]}/>
         <meshStandardMaterial color="#873d46"/>
@@ -90,116 +117,60 @@ function Girl({control, still, onNear}) {
   </group>;
 }
 
-// Batch repeated leaves, blossoms and lights into a handful of draw calls.
-function Cluster({items, glow=false}) {
-  const ref = useRef();
-  useLayoutEffect(()=>{
-    const temp = new THREE.Object3D();
-    items.forEach(([x,y,z,a,b,c,color,angle=0],i)=>{
-      temp.position.set(x,y,z);
-      temp.scale.set(a,b,c);
-      temp.rotation.z=angle;
-      temp.updateMatrix();
-      ref.current.setMatrixAt(i,temp.matrix);
-      ref.current.setColorAt(i,new THREE.Color(color));
-    });
-    ref.current.instanceMatrix.needsUpdate=true;
-    ref.current.instanceColor.needsUpdate=true;
-    ref.current.computeBoundingSphere();
-  },[items]);
-  return <instancedMesh ref={ref} args={[undefined,undefined,items.length]}>
-    <sphereGeometry args={[1,8,6]}/>
-    {glow?<meshBasicMaterial/>:<meshStandardMaterial/>}
-  </instancedMesh>;
-}
-
-function Planting(){
-  const [plants,lights] = useMemo(()=>{
-    const plants=[], lights=[];
-    let seed=22;
-    const random=()=> (seed=seed*16807%2147483647)/2147483647;
-    for(const s of sides){
-      for(let i=0;i<620;i++){
-        const x=s*(2.65+random()*3), z=13-random()*32, h=.3+random()*.67;
-        plants.push([x,h*.57,z,.17,h*.64,.18,i%2?"#337766":"#204e51",random()-.5]);
-        if(i%2===0){
-          const color=palette[Math.floor(random()*4)];
-          for(let k=0;k<5;k++){
-            const t=k*Math.PI*.4;
-            plants.push([x+.076*Math.cos(t),h*1.15,z+.076*Math.sin(t),.076,.108,.076,color,t]);
-          }
-        }
-      }
-      for(let i=0;i<96;i++){
-        const z=13-i/3;
-        lights.push([s*2.1,3.98+.4*Math.cos((z-1)*Math.PI/2),z,.049,.049,.049,"#ffe4a1"]);
-      }
-      for(let i=0;i<340;i++){
-        lights.push([s*random()*28,random()*16-1,random()*56-31,.028,.028,.028,"#fffbe2"]);
-      }
+function Companion({control,still}){
+  const cat=useRef(),tail=useRef(),feet=useRef(),phase=useRef(0);
+  useFrame(({clock},dt)=>{
+    const p=cat.current.position;
+    const dx=THREE.MathUtils.clamp(control.x+.68,-1.77,1.77)-p.x;
+    const dz=control.z+.32-p.z;
+    const gap=Math.hypot(dx,dz);
+    if(gap>.025){
+      const f=1-Math.exp(-dt*5);
+      p.x+=dx*f;
+      p.z+=dz*f;
+      phase.current+=gap*f*10;
+      const angle=Math.atan2(-dx,-dz)-cat.current.rotation.y;
+      cat.current.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*f;
     }
-    return [plants,lights];
-  },[]);
-  return <><Cluster items={plants}/><Cluster items={lights} glow/></>;
-}
-
-function WishFlower({index, selected, pick, still}) {
-  const head=useRef();
-  useFrame(({clock})=>{
-    head.current.rotation.z=still?0:Math.sin(clock.elapsedTime*1.3+index)*.15;
+    if(still)return;
+    tail.current.rotation.z=.37*Math.sin(clock.elapsedTime*2);
+    feet.current.children.forEach((foot,i)=>{
+      foot.rotation.x=gap>.03?Math.sin(phase.current)*(i===0||i===3?1:-1)*.55:0;
+    });
   });
-  const [x,z]=stops[index];
-  return <group position={[x,0,z]} onClick={e=>{e.stopPropagation();pick(index);}}>
-    <Piece kind="pillar" p={[0,.84,0]} s={[.034,1.68,.034]} c="#5eb36e"/>
-    <group ref={head} position={[0,1.55,0]} scale={selected?1.25:1} rotation={[0,-Math.sign(x)*.73,0]}>
-      {row(8,i=><group rotation={[0,0,i*Math.PI/4]}>
-        <Ball p={[0,.282,0]} s={[.14,.25,.13]} c={palette[index]} glow={.4}/>
-      </group>)}
-      <Ball s={[.173,.173,.165]} c="#ffbf44" glow={1}/>
+  return <group ref={cat} position={[.68,0,8.32]}>
+    <Ball p={[0,.26,0]} s={[.126,.142,.265]} c={cream}/>
+    <group ref={tail} position={[0,.29,.19]}>
+      <Ball p={[0,.13,.094]} s={[.043,.237,.044]} r={[.51,0,0]} c={cream}/>
     </group>
+    <group ref={feet}>{row(4,i=><group position={[i%2?.077:-.077,.21,i<2?.142:-.142]}>
+      <Ball p={[0,-.091,0]} s={[.041,.12,.048]} c={cream}/>
+    </group>)}</group>
+    <Ball p={[0,.343,-.19]} s={[.151,.061,.144]} c={fabric}/>
+    <Ball p={[0,.455,-.21]} s={[.163,.151,.14]} c={cream}/>
+    {sides.map(s=><group key={s}>
+      <Piece kind="cone" p={[s*.101,.594,-.21]} r={[0,0,-s*.28]} s={[.064,.156,.063]} c={cream}/>
+      <Ball p={[s*.063,.46,-.337]} s={[.016,.022,.013]} c="#122932"/>
+    </group>)}
+    <Ball p={[0,.43,-.35]} s={.014} c="#bd6875"/>
   </group>;
 }
 
-function Glasshouse(){
-  return <>
-    <color attach="background" args={["#172349"]}/>
-    <fog attach="fog" args={["#564774",8,34]}/>
-    <hemisphereLight args={["#ffe7d9","#efb4c1",1.7]}/>
-    <directionalLight position={[-4,8,4]} intensity={1.7} color="#fff3d9"/>
-    <mesh position={[0,5,-24]}><sphereGeometry args={[1.6,32,20]}/><meshBasicMaterial color="#ffefc1" fog={false}/></mesh>
-    <Piece p={[0,-.12,-3]} s={[22,.2,44]} c="#40565b"/>
-    {row(32,i=><Piece p={[0,-.051,i-18]} s={[4.1,.1,.978]} c={i%2?"#ba9081":"#c9a395"}/>)}
-    {sides.map(s=><group key={s}>
-      <Piece p={[2.14*s,.12,-3]} s={[.2,.25,32]} c={brass}/>
-      <Piece p={[5.9*s,3,-3]} s={[.14,.14,32]} c={teal}/>
-      <Piece p={[2.1*s,4.43,-3]} s={[.07,.07,32]} c={brass}/>
-      {row(9,i=><group position={[s*5.92,0,i*4-19]}>
-        <Piece kind="pillar" p={[0,2,0]} s={[.104,4,.104]} c={teal}/>
-        <Ball p={[0,4,0]} s={.18} c={brass}/>
-      </group>)}
-      {row(8,i=><group position={[s*2.4,0,i*4-17]}>
-        <Piece kind="pillar" p={[0,.68,0]} s={[.042,1.34,.042]} c={teal}/>
-        <Ball p={[0,1.38,0]} s={[.14,.23,.14]} c="#ffbd63" glow={2}/>
-        <Piece kind="cone" p={[0,1.65,0]} s={[.23,.19,.23]} c={brass}/>
-      </group>)}
-    </group>)}
-    {row(9,i=><mesh position={[0,4,i*4-19]} scale={[1,.55,1]}>
-      <torusGeometry args={[5.92,.087,6,32,Math.PI]}/>
-      <meshStandardMaterial color={brass}/>
-    </mesh>)}
-    <Piece p={[0,7.25,-3]} s={[.14,.14,32]} c={brass}/>
-    {row(3,i=><Piece kind="pillar" p={[0,.18+i*.32,-16]} s={[2-i*.48,.34,2-i*.48]} c={i===1?brass:cream}/>)}
-    <mesh position={[0,1.72,-16]}><torusGeometry args={[.92,.065,8,48]}/><meshStandardMaterial color={brass}/></mesh>
-    <Ball p={[0,1.72,-16]} s={.38} c="#ffac63" glow={1.75}/>
-    <Planting/>
-  </>;
-}
-
 export default function GardenWalk({exit, still, wishes}) {
-  const control=useRef({keys:new Set(),stick:{x:0,y:0},angle:0}).current;
+  const control=useRef({keys:new Set(),stick:{x:0,y:0},angle:0,x:0,z:8,audio:null}).current;
+  const [high,quality]=useState(()=>!matchMedia("(pointer: coarse), (max-width: 760px)").matches);
+  const [sound,setSound]=useState(false);
   const [near,setNear]=useState(-1);
   const [selected,pick]=useState(-1);
   const dial=useRef(), pad=useRef(), drag=useRef();
+  useEffect(()=>()=>control.audio?.close(),[control]);
+  function toggleSound(){
+    if(control.audio){
+      control.audio.close();
+      control.audio=null;
+    }else control.audio=gardenAudio();
+    setSound(!!control.audio);
+  }
   function release(){
     control.stick={x:0,y:0};
     pad.current=null;
@@ -239,15 +210,19 @@ export default function GardenWalk({exit, still, wishes}) {
       control.angle-=(e.clientX-drag.current.x)*.008;
       drag.current.x=e.clientX;
     }} onLostPointerCapture={()=>drag.current=null}>
-      <Canvas camera={{fov:55,near:.06,far:65}} dpr={[1,1.35]}>
-        <Glasshouse/>
+      <Canvas shadows={high?"percentage":false} camera={{fov:55,near:.06,far:65}} dpr={[1,high?1.5:1]}>
+        <Conservatory {...{high,still,stops,palette,pick,selected}}/>
         <Girl control={control} still={still} onNear={setNear}/>
-        {row(4,i=><WishFlower index={i} selected={i===selected} pick={pick} still={still}/>)}
+        <Companion control={control} still={still}/>
       </Canvas>
     </div>
     <button className="leave" onClick={exit}>← Назад</button>
+    <div className="garden-settings">
+      <button aria-pressed={high} onClick={()=>quality(!high)}>Графика · {high?"Макс":"Эко"}</button>
+      {typeof AudioContext!=="undefined" && <button aria-pressed={sound} onClick={toggleSound}>{sound?"Звук вкл":"Звук выкл"}</button>}
+    </div>
     <div className="guide" role="status">
-      {selected!==-1?wishes[selected]:<><strong>Сад тихих чудес</strong><br/>
+      {selected===4?"Арина, пусть в твоей жизни всегда будет место, где твоему сердцу спокойно. 🤍":selected!==-1?wishes[selected]:<><strong>Сад тихих чудес</strong><br/>
         <span className="keys">WASD или стрелки · Поворот мышью · Подойди к цветам</span>
         <span className="touch">Подойди к цветам с помощью джойстика. Проведи пальцем, чтобы повернуться.</span></>}
     </div>
@@ -258,6 +233,6 @@ export default function GardenWalk({exit, still, wishes}) {
     }} onPointerMove={steer} onLostPointerCapture={release} onPointerCancel={release} onPointerUp={release}>
       <div ref={dial}>✧</div>
     </div>
-    {near!==-1 && <button className="wish primary" onClick={()=>pick(near)}>✿ Пожелание</button>}
+    {near!==-1 && <button className="wish primary" onClick={()=>pick(near)}>{near===4?"✉ Открыть письмо":"✿ Пожелание"}</button>}
   </section>;
 }
