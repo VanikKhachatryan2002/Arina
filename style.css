@@ -691,3 +691,25 @@
 .btn.museum:focus-visible{outline:3px solid #a56d96;outline-offset:3px}
 @media(max-width:480px){.btn.museum{gap:9px;padding:12px}.museum-link-moon{width:21px;height:21px;flex-basis:21px}}
 @media(prefers-reduced-motion:reduce){.btn.museum{transition:none}.btn.museum:hover,.btn.museum:active{transform:none}}
+
+.btn.winter-gift {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  gap: clamp(8px, 3vw, 22px);
+  padding: 12px 10px;
+  text-align: center;
+  color: #fff9ed;
+  border: 1px solid #ebcb99;
+  background: radial-gradient(ellipse at 90% 0%, #855976, transparent 60%),
+              linear-gradient(115deg, #173750, #383562);
+  box-shadow: 0 8px 22px #24305b38;
+}
+.winter-gift small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  letter-spacing: .08em;
+  color: #ffdfae;
+}
+.winter-gift span[aria-hidden] {font-size: 23px; color: #ffe2af}
+.btn.winter-gift:focus-visible {outline: 3px solid #594c90; outline-offset: 3px}
