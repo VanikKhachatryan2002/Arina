@@ -1,0 +1,18 @@
+.walk .guide .visit-button {
+  display:block;margin:7px auto 0;min-height:38px;padding:4px 15px;
+  pointer-events:auto;font:14px system-ui;color:#fff0cf;background:#2b243aea;border:1px solid #ffdca870
+}
+.winter dialog.visit-dialog {
+  pointer-events:auto;width:min(90vw,380px);max-height:88dvh;overflow:auto;margin:auto;
+  padding:24px 14px;background:#221d30;color:#fff2df;border:1px solid #e6c59b80;
+  border-radius:24px;text-align:center;touch-action:pan-y
+}
+.visit-dialog::backdrop {background:#09071199}
+.visit-dialog p {margin:12px;font:16px/1.35 Georgia,serif}
+.winter .visit-dialog button {margin:4px;font-size:14px;padding:8px 12px}
+.visit-dialog button[aria-pressed=true] {outline:2px solid #efc184}
+.visit-dialog label {display:block;margin-top:12px}
+.visit-dialog input {display:block;margin:6px auto;padding:10px;font-size:16px;max-width:90%;border-radius:10px}
+@media(max-height:510px){
+  .walk .guide .visit-button {display:inline-block;margin:2px 6px}
+}

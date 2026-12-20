@@ -44,9 +44,39 @@ const homeColor = `
   }
 `;
 
-export function gardenMaterial(source,cat,home=false){
+const dogColor=`
+  float fleck=fract(sin(dot(vMapUv,vec2(124.64,278.1)))*43758.);
+  vec3 tan=mix(vec3(.52,.265,.095),vec3(.89,.66,.37),1.-smoothstep(-.26,.35,p.y));
+  float muzzle=smoothstep(.78,1.03,p.z)*(1.-smoothstep(.39,.495,p.y));
+  float ears=smoothstep(.53,.73,p.y)*smoothstep(.084,.21,p.x);
+  float eyes=1.-smoothstep(.02,.081,length(p.xy-vec2(.123,.435)));
+  float dark=max(ears,max(muzzle,p.z>.70?eyes:0.));
+  diffuseColor.rgb=mix(tan,vec3(.033,.019,.014),dark)*(.73+.22*fleck+.25*luma);
+  if(p.z>.72){
+    float d=length(p.xy-vec2(.123,.435));
+    if(d<.03)diffuseColor.rgb=d<.019?vec3(.007):vec3(.14,.06,.02);
+    if(length(p.xy-vec2(.119,.449))<.008)diffuseColor.rgb=vec3(.73);
+  }
+`;
+
+function menswear(home){
+  return `
+    vec3 cloth=${home?"vec3(.055,.18,.16)":"vec3(.059,.086,.145)"};
+    float weave=.94+.06*sin(p.y*670.+sin(p.x*270.));
+    bool hand=p.x>.29&&p.y<.021&&p.y>-.19;
+    bool coat=vMapUv.x<0.;
+    float knit=.9+.10*cos(p.x*1120.);
+    if((p.y>.598)||(p.y<.066&&p.x<.21)||(p.y<.07&&p.x>.25))weave*=knit*.83;
+    vec3 pants=vec3(.058,.064,.081);
+    diffuseColor.rgb=hand?vec3(.396,.196,.123):
+      p.y<-.818?vec3(.063,.033,.022):coat?cloth*weave:pants;
+    ${home?"":"if(coat&&p.x<.004&&p.z>.08)diffuseColor.rgb=vec3(.3);"}
+  `;
+}
+
+export function gardenMaterial(source,cat,home=false,vanik=false){
   const material=source.clone();
-  material.customProgramCacheKey=()=>cat?"plush-grey":home?"knitted-cream":"chestnut";
+  material.customProgramCacheKey=()=>vanik?(cat?"dog":home?"pine":"navy"):cat?"plush-grey":home?"knitted-cream":"chestnut";
   material.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec3 rest;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>","#include <begin_vertex>\nrest=position;"
@@ -57,7 +87,7 @@ export function gardenMaterial(source,cat,home=false){
         vec3 p=vec3(abs(rest.x),rest.yz);
         vec3 base=diffuseColor.rgb;
         float luma=dot(base,vec3(.2126,.7152,.0722));
-        ${cat?catColor:home?homeColor:portraitColor}
+        ${vanik?(cat?dogColor:menswear(home)):cat?catColor:home?homeColor:portraitColor}
       }`
     );
   };

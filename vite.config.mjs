@@ -23,6 +23,10 @@ function copyStaticAssets() {
 
 export default defineConfig(({ mode }) => ({
   base: mode === "production" ? "/Arina/" : "/",
+  server: {
+    fs: {deny:[".env",".env.*","*.{crt,pem}","**/.git/**","**/.dev.vars*","**/.wrangler/**"]},
+    proxy: {"/visit": {target:"ws://127.0.0.1:8787",ws:true}}
+  },
   plugins: [react(), copyStaticAssets()],
   build: {
     target: "es2020",

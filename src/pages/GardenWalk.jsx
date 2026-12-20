@@ -1,6 +1,8 @@
 import React, {useEffect, useRef, useState} from "react";
 import {Canvas, useFrame} from "@react-three/fiber";
 import * as THREE from "three";
+import VisitPlayers from "./VisitPlayers.jsx";
+import {VisitButton} from "./SharedVisit.jsx";
 import Conservatory from "./Conservatory.jsx";
 import {gardenAudio} from "./garden-audio.mjs";
 import {joystickVector} from "./museum-input.mjs";
@@ -8,7 +10,7 @@ import {Walker,Companion} from "./GardenCharacters.jsx";
 
 const palette = ["#ff91b4","#fff9df","#cba2ff","#ffbe58"];
 const stops = [[-2.25,4],[2.25,-1],[-2.25,-6],[2.25,-11]];
-function Girl({control, still, onNear, onReady}) {
+function Player({visit,vanik,control, still, onNear, onReady}) {
   const frames=useRef(0);
   const body = useRef(), near = useRef(-1);
   useFrame(({camera}, delta)=>{
@@ -34,6 +36,7 @@ function Girl({control, still, onNear, onReady}) {
       const diff = Math.atan2(-dx,-dz)-body.current.rotation.y;
       body.current.rotation.y += Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(dt*13,1);
     }
+    control.actor=body.current;
     control.x=p.x;
     control.z=p.z;
     const previousStep=Math.floor(control.phase/Math.PI);
@@ -44,17 +47,25 @@ function Girl({control, still, onNear, onReady}) {
     if(id!==near.current){near.current=id;onNear(id);}
     const radius = camera.aspect<.8 ? 4.45 : 3.5;
     camera.position.set(p.x+radius*sin,2.36+control.pitch,p.z+radius*cos);
-    camera.lookAt(p.x,1.22,p.z);
+    const guest=visit.peer.current;
+    const together=guest?.place==="garden"&&camera.aspect<.85;
+    const offset=together?THREE.MathUtils.clamp((guest.pose[0]-p.x)*.5,-.42,.42):0;
+    camera.lookAt(p.x+offset,1.22,p.z);
+    const fov=together?Math.min(88,55+(.85-camera.aspect)*60):55;
+    if(Math.abs(camera.fov-fov)>.01){
+      camera.fov=THREE.MathUtils.damp(camera.fov,fov,9,dt);
+      camera.updateProjectionMatrix();
+    }
   });
-  return <group ref={body} position={[0,0,8]}>
+  return <group ref={body} position={[vanik?-.74:0,0,8]}>
     <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]} scale={[.36,.24,1]}>
       <circleGeometry args={[1,32]}/><meshBasicMaterial transparent opacity={.28} color="#2a111f" depthWrite={false}/>
     </mesh>
-    <Walker control={control} still={still}/>
+    <Walker vanik={vanik} control={control} still={still}/>
   </group>;
 }
 
-export default function GardenWalk({exit, still, wishes,ready,onReady}) {
+export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
   const control=useRef({keys:new Set(),stick:{x:0,y:0},angle:0,pitch:0,x:0,z:8,audio:null,phase:0,speed:0,catPhase:0,catSpeed:0,running:false}).current;
   const [running,setRunning]=useState(false);
   const [level,choose]=useState(()=>matchMedia("(pointer: coarse), (max-width:760px)").matches?1:2);
@@ -85,6 +96,7 @@ export default function GardenWalk({exit, still, wishes,ready,onReady}) {
   }
   useEffect(()=>{
     function down(e){
+      if(document.querySelector("dialog[open]"))return;
       if(e.altKey || e.metaKey || e.ctrlKey)return;
       if(e.code==="Escape")exit();
       if(!ready)return;
@@ -117,8 +129,9 @@ export default function GardenWalk({exit, still, wishes,ready,onReady}) {
       <Canvas shadows={high?"percentage":false} camera={{fov:55,near:.06,far:90}} dpr={[1,[1,1.32,1.65][level]]}
         gl={{antialias:true, powerPreference:"high-performance"}}>
         <Conservatory {...{high,eco,still,stops,palette,pick,selected}}/>
-        <Girl control={control} still={still} onNear={setNear} onReady={onReady}/>
-        <Companion control={control} still={still}/>
+        <Player visit={visit} vanik={visit.vanik} control={control} still={still} onNear={setNear} onReady={onReady}/>
+        <VisitPlayers visit={visit} c={control} still={still}/>
+        <Companion visit={visit} vanik={visit.vanik} control={control} still={still}/>
       </Canvas>
     </div>
     {ready && <>
@@ -130,6 +143,7 @@ export default function GardenWalk({exit, still, wishes,ready,onReady}) {
       {selected===4?"Арина, пусть в твоей жизни всегда будет место, где твоему сердцу спокойно. 🤍":selected!==-1?wishes[selected]:<><strong>Сад тихих чудес</strong><br/>
         <span className="keys">WASD или стрелки · Shift для бега · Поворот мышью</span>
         <span className="touch">Подойди к цветам с помощью джойстика. Проведи пальцем, чтобы повернуться.</span></>}
+      <VisitButton visit={visit}/>
     </div>
     <button className="run-toggle" aria-pressed={running} onClick={()=>{
       control.running=!running;

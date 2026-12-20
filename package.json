@@ -4,6 +4,7 @@
   "version": "2.0.0",
   "scripts": {
     "dev": "vite",
+    "dev:room": "npx wrangler@4.86.0 dev --local --ip 127.0.0.1 --port 8787",
     "build": "vite build",
     "preview": "vite preview",
     "validate": "node tools/validate-album-data.js",

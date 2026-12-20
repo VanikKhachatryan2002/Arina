@@ -1,4 +1,5 @@
 import React, {lazy, Suspense, useEffect, useRef, useState} from "react";
+import {useVisit} from "../pages/SharedVisit.jsx";
 import {createRoot} from "react-dom/client";
 import { notifyBirthdayOpen } from "../pages/visit-notification.mjs";
 import "../styles/birthday-2026.css";
@@ -94,12 +95,12 @@ function HomeLink(){
   </a>;
 }
 
-function Visit({exit,still,home=false,garden,card,openCard}){
+function Visit({visit,exit,still,home=false,garden,card,openCard}){
   const [ready,setReady]=useState(false);
   return <>
     <Suspense fallback={null}>
-      {home?<CottageWalk {...{exit,still,garden,card,openCard,ready}} onReady={setReady}/>:
-        <GardenWalk exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>}
+      {home?<CottageWalk visit={visit} {...{exit,still,garden,card,openCard,ready}} onReady={setReady}/>:
+        <GardenWalk visit={visit} exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>}
     </Suspense>
     {!ready && <div className="garden-loading" role="status">
       <div className="garden-bloom" aria-hidden="true">
@@ -115,6 +116,7 @@ function Visit({exit,still,home=false,garden,card,openCard}){
 function Birthday(){
   const [inside,enter]=useState(false);
   const [walking,walk] = useState(false);
+  const visit=useVisit(walking||inside);
   const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
   const [pet,setPet] = useState(false);
@@ -142,8 +144,8 @@ function Birthday(){
       <button className="leave" onClick={()=>{leave();enter(false);}}>← Назад</button>
     </>;
     return <main className="winter journey">
-      <SafeScene key={walking?"garden":"cottage"} backup={back}>
-        <Visit home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
+      <SafeScene key={(walking?"garden":"cottage")+(visit.role||"solo")} backup={back}>
+        <Visit visit={visit} home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
           card={card} openCard={setCard}/>
       </SafeScene>
       {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}

@@ -1,5 +1,5 @@
 name = "arina"
-main = "_worker.js"
+main = "visit-worker.mjs"
 compatibility_date = "2025-12-07"
 compatibility_flags = []
 workers_dev = true
@@ -18,3 +18,11 @@ invocation_logs = true
 enabled = false
 persist = true
 head_sampling_rate = 1
+
+[[durable_objects.bindings]]
+name = "VISITS"
+class_name = "VisitRoom"
+
+[[migrations]]
+tag = "visit-v1"
+new_sqlite_classes = ["VisitRoom"]
