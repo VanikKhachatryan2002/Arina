@@ -6,6 +6,7 @@ import "../styles/birthday-2026.css";
 notifyBirthdayOpen().catch(error => console.warn("Не удалось отправить уведомление о посещении", error));
 
 const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
+const CottageWalk = lazy(()=>import("../pages/CottageWalk.jsx"));
 const GardenWalk = lazy(()=>import("../pages/GardenWalk.jsx"));
 const letter = `В этот день мне хочется пожелать тебе немного больше тепла, немного больше спокойствия и как можно больше добрых мгновений в жизни.
 
@@ -93,24 +94,26 @@ function HomeLink(){
   </a>;
 }
 
-function GardenSession({exit,still}){
+function Visit({exit,still,home=false,garden,card,openCard}){
   const [ready,setReady]=useState(false);
   return <>
     <Suspense fallback={null}>
-      <GardenWalk exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>
+      {home?<CottageWalk {...{exit,still,garden,card,openCard,ready}} onReady={setReady}/>:
+        <GardenWalk exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>}
     </Suspense>
     {!ready && <div className="garden-loading" role="status">
       <div className="garden-bloom" aria-hidden="true">
         {Array.from({length:8},(_,i)=><i key={i} style={{"--petal":i}}/>)}
       </div>
-      <strong>Сад тихих чудес</strong>
-      <span>Загружаем сад…</span>
+      <strong>{home?"Твой уютный дом":"Сад тихих чудес"}</strong>
+      <span>{home?"Зажигаем огонь в камине…":"Загружаем сад…"}</span>
     </div>}
-    <button className="leave" onClick={exit}>← Назад</button>
+    {(!home||!ready)&&<button className="leave" onClick={exit}>← Назад</button>}
   </>;
 }
 
 function Birthday(){
+  const [inside,enter]=useState(false);
   const [walking,walk] = useState(false);
   const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
@@ -130,24 +133,27 @@ function Birthday(){
     setCard(null);
     setPet(false);
   }
+  function cottage(){go(1);enter(true);}
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
-  if(walking) {
+  if(walking||inside) {
     const back = <>
-      <div className="garden-loading" role="alert">Не удалось открыть сад. Попробуй ещё раз позже.</div>
-      <button className="leave" onClick={leave}>← Назад</button>
+      <div className="garden-loading" role="alert">Не удалось загрузить прогулку. Попробуй ещё раз позже.</div>
+      <button className="leave" onClick={()=>{leave();enter(false);}}>← Назад</button>
     </>;
     return <main className="winter journey">
-      <SafeScene backup={back}>
-        <GardenSession exit={leave} still={still}/>
+      <SafeScene key={walking?"garden":"cottage"} backup={back}>
+        <Visit home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
+          card={card} openCard={setCard}/>
       </SafeScene>
+      {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}
     </main>;
   }
   return <main className={"winter place-"+place+(still?" still":"")}>
     <div className="world" aria-hidden="true">
       <SafeScene backup={backup}>
         <Suspense fallback={backup}>
-          <WinterGift {...{place,pet,onPet,still,show,flower,pick:i=>{setPet(false);pick(i);},backup}} open={card==="box"} enter={()=>go(1)}/>
+          <WinterGift {...{place,pet,onPet,still,show,flower,pick:i=>{setPet(false);pick(i);},backup}} open={card==="box"} enter={cottage}/>
         </Suspense>
       </SafeScene>
     </div>
@@ -159,10 +165,11 @@ function Birthday(){
     <button className="pause" aria-label={still?"Включить движение":"Остановить движение"} onClick={()=>pause(!still)}>{still?"▷":"Ⅱ"}</button>
     <footer>
       <div role="status">{pet?"Мур-р-р… Спасибо за ласку, Арина!":place===2?(wishes[flower]||"Коснись цветка, чтобы он распустился."):place===1?"Котёнок кое-что для тебя приготовил.":"Котёнок приглашает тебя в гости."}</div>
+      {place===1 && <button className="primary stroll" onClick={cottage}>Прогуляться по дому　→</button>}
       {place===2 && <button className="primary stroll" onClick={()=>walk(true)}>Прогуляться по саду　→</button>}
       <div className="actions">
         {place===2 ? wishes.map((w,i)=><button key={i} aria-label={["Розовый цветок","Белый цветок","Сиреневый цветок","Золотой цветок"][i]} aria-pressed={flower===i} onClick={()=>{setPet(false);pick(i);}}>{<span aria-hidden="true" style={{color:["#ff98bb","#fffadc","#cca8ff","#ffd078"][i],fontSize:25}}>✿</span>}</button>):
-        <button className="primary" onClick={place===0?()=>go(1):show}>{place===0?"Войти в домик":"Открыть подарок"}　→</button>}
+        <button className="primary" onClick={place===0?cottage:show}>{place===0?"Войти в домик":"Открыть подарок"}　→</button>}
         <button onClick={onPet} aria-label="Погладить котёнка" title="Погладить котёнка">🐾</button>
       </div>
       <nav aria-label="Прогулка">

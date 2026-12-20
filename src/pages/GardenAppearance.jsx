@@ -33,9 +33,20 @@ const portraitColor = `
   }
 `;
 
-export function gardenMaterial(source,cat){
+const homeColor = `
+  bool hand=p.x>.272 && p.y<.035;
+  bool chest=p.y>.49 && p.x<.082 && p.z>.01 && base.r-base.b>.055;
+  if(!hand && !chest && p.y<.635){
+    float yarn=.93+.07*sin(p.x*590.+sin(p.y*380.)*2.);
+    vec3 sweater=vec3(.95,.79,.575)*yarn*(.72+.44*luma);
+    diffuseColor.rgb=(p.y>.085 || (p.x>.218 && p.y>-.04)) ? sweater : vec3(.20,.126,.124);
+    if(p.y<-.824)diffuseColor.rgb=vec3(.75,.53,.39)*yarn;
+  }
+`;
+
+export function gardenMaterial(source,cat,home=false){
   const material=source.clone();
-  material.customProgramCacheKey=()=>cat?"plush-grey":"chestnut";
+  material.customProgramCacheKey=()=>cat?"plush-grey":home?"knitted-cream":"chestnut";
   material.onBeforeCompile=shader=>{
     shader.vertexShader="varying vec3 rest;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>","#include <begin_vertex>\nrest=position;"
@@ -46,7 +57,7 @@ export function gardenMaterial(source,cat){
         vec3 p=vec3(abs(rest.x),rest.yz);
         vec3 base=diffuseColor.rgb;
         float luma=dot(base,vec3(.2126,.7152,.0722));
-        ${cat?catColor:portraitColor}
+        ${cat?catColor:home?homeColor:portraitColor}
       }`
     );
   };
@@ -126,7 +137,7 @@ function skirt(){
   return grid;
 }
 
-export function WinterOutfit({control,still}){
+export function WinterOutfit({control,still,home=false}){
   const hair=useRef(),hem=useRef();
   const locks=useMemo(waves,[]),dress=useMemo(skirt,[]);
   useFrame(({clock})=>{
@@ -134,6 +145,7 @@ export function WinterOutfit({control,still}){
     const swing=Math.min(control.speed,1)*Math.sin(control.phase);
     hair.current.rotation.z=.045*swing+.011*Math.sin(clock.elapsedTime*1.4);
     hair.current.rotation.x=.027*Math.abs(swing);
+    if(home)return;
     hem.current.rotation.y=swing*.052;
     hem.current.scale.z=1+.23*Math.abs(swing);
   });
@@ -143,6 +155,9 @@ export function WinterOutfit({control,still}){
         <meshStandardMaterial vertexColors roughness={.52}/>
       </mesh>
     </group>
+    {home ? <mesh position={[0,.575,-.014]} rotation={[Math.PI/2,0,0]} scale={[1,.85,1]}>
+        <torusGeometry args={[.095,.034,10,40]}/><meshStandardMaterial color="#f3d9ad"/>
+      </mesh> : <>
     <mesh ref={hem} geometry={dress} castShadow>
       <meshStandardMaterial color="#221c2b" roughness={.77} side={THREE.DoubleSide}/>
     </mesh>
@@ -152,5 +167,6 @@ export function WinterOutfit({control,still}){
     <mesh position={[0,.212,.146]} scale={[1,.68,1]}>
       <torusGeometry args={[.025,.004,6,24]}/><meshStandardMaterial color="#e6b570" metalness={.36}/>
     </mesh>
+    </>}
   </>;
 }

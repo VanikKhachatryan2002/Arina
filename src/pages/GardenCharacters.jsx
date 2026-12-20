@@ -10,7 +10,7 @@ const sides=[-1,1];
 
 // The two Mint meshes are static. Bind their limbs in model space, including
 // blended weights at each bend. The GLTF loader cache stays untouched.
-function rig(source,cat){
+function rig(source,cat,home){
   const geometry=source.geometry.clone();
   const joints=[];
   function bone(x,y,z,parent){
@@ -44,6 +44,10 @@ function rig(source,cat){
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
     const side=x>0?1:0;
+    if(home&&!cat){
+      const loose=y>.07 && y<.54 ? .095 : y<-.815 ? .12 : 0;
+      positions.setXYZ(i,x*(1+loose*.45),y,z*(1+loose));
+    }
     if(cat){
       const cheek=smooth(z,.3,.67)*(1-smooth(y,.44,.7))*smooth(y,.01,.25);
       positions.setXYZ(i,x*(1.06+cheek*.11),y,z);
@@ -60,7 +64,7 @@ function rig(source,cat){
   }
   geometry.setAttribute("skinIndex",new THREE.BufferAttribute(indices,4));
   geometry.setAttribute("skinWeight",new THREE.BufferAttribute(weights,4));
-  const mesh=new THREE.SkinnedMesh(geometry,gardenMaterial(source.material,cat));
+  const mesh=new THREE.SkinnedMesh(geometry,gardenMaterial(source.material,cat,home));
   mesh.add(root);
   mesh.bind(new THREE.Skeleton(joints));
   mesh.castShadow=true;
@@ -68,10 +72,10 @@ function rig(source,cat){
   return {mesh,limbs,neck,tail};
 }
 
-function Figure({control,still,cat=false}){
+function Figure({control,still,cat=false,home=false}){
   const file=cat?"cat":"woman";
   const model=useLoader(GLTFLoader,import.meta.env.BASE_URL+"assets/garden/"+file+".glb");
-  const {mesh,limbs,neck,tail}=useMemo(()=>rig(model.scene.children[0],cat),[model,cat]);
+  const {mesh,limbs,neck,tail}=useMemo(()=>rig(model.scene.children[0],cat,home),[model,cat,home]);
   const holder=useRef(),blend=useRef(0);
   useEffect(()=>()=>{mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();},[mesh]);
   useFrame(({clock},dt)=>{
@@ -96,24 +100,48 @@ function Figure({control,still,cat=false}){
         lower.rotation.x=-.14-amp*(.13+run*.48);
       }
     });
+    if(home){
+      const seated=control.seat||0, curled=control.curl||0;
+      limbs.forEach(({upper,lower},i)=>{
+        if(cat){
+          upper.rotation.x+=curled*(i<2 ? .68 : -.75);
+          lower.rotation.x*=1-curled;
+        }else if(i<2){
+          upper.rotation.x-=seated*1.49;
+          lower.rotation.x+=seated*1.38;
+        }else{
+          upper.rotation.x-=seated*.22;
+          upper.rotation.z+=sides[i%2]*seated*.13;
+          lower.rotation.x-=seated*.93;
+        }
+      });
+    }
     const glance=cat&&!still?(1-amp)*smooth(Math.cos(t*.86),.57,.96):0;
     neck.rotation.y=.06*Math.sin(t*1.24)-stride*.05+.58*glance;
     neck.rotation.x=-.43*glance;
     holder.current.rotation.y=Math.PI+stride*.042;
     holder.current.position.y=(cat ? .834:.956)+(cat ? .068:.027)*Math.abs(stride)+.004*Math.sin(t*2);
-    if(tail)tail.rotation.y=.27*Math.sin(2*t)+stride*.12;
+    if(home&&cat){
+      holder.current.position.y-=.37*(control.curl||0);
+      neck.rotation.x+=.36*(control.curl||0)-.44*(control.pet||0);
+    }
+    if(tail)tail.rotation.y=.27*Math.sin(2*t)+stride*.12+(control.curl||0)*1.33;
   });
   return <group scale={cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
       {!cat && <GardenPortrait neck={neck} still={still}/>}
-      {!cat && <WinterOutfit control={control} still={still}/>}
+      {!cat && <WinterOutfit control={control} still={still} home={home}/>}
     </group>
   </group>;
 }
 
-export function Walker({control,still}){
-  return <Figure control={control} still={still}/>;
+export function Walker({control,still,home=false}){
+  return <Figure control={control} still={still} home={home}/>;
+}
+
+export function HouseCat({control,still}){
+  return <Figure control={control} still={still} cat home/>;
 }
 
 export function Companion({control,still}){
