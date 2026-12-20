@@ -156,7 +156,7 @@ article p {font:19px/1.58 Georgia,serif}
   .walk .guide {top:calc(max(12px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);width:min(94%,510px)}
 }
 @media (max-width:380px){
-  .garden-settings button,.walk .leave {font-size:12px;padding:0 7px}
+  .garden-settings button,.journey .leave {font-size:12px;padding:0 7px}
   .walk .wish {font-size:14px}
 }
 @media (max-height:480px){
@@ -177,11 +177,29 @@ article p {font:19px/1.58 Georgia,serif}
 }
 
 .garden-loading {
+  max-width:none;
   position:absolute;inset:0;z-index:1;display:grid;place-items:center;
   background:radial-gradient(ellipse at center,#303d60,#10152c);
   color:#fff2cd;font:italic 22px Georgia,serif;
 }
-.walk .leave {z-index:2}
+.journey .leave {z-index:2}
+.garden-loading {
+  align-content:center;gap:14px;padding:24px;
+  background:radial-gradient(ellipse at center,#324369,#121b36 58%,#080f20);
+}
+.garden-loading strong {font:normal clamp(26px,6vw,40px) Georgia,serif}
+.garden-loading span {font:16px system-ui,sans-serif;color:#e2e5f7}
+.garden-bloom {position:relative;width:88px;height:88px;margin-bottom:10px}
+.garden-bloom i {
+  position:absolute;left:35px;top:5px;width:18px;height:36px;
+  border-radius:90% 12% 90% 12%;border:1px solid #fff2cd;
+  background:linear-gradient(#ffcbaf99,transparent);transform-origin:9px 39px;
+  transform:rotate(calc(45deg * var(--petal)));
+  animation:petal-glow 1.8s ease-in-out infinite alternate;
+  animation-delay:calc(-.225s * var(--petal));
+}
+@keyframes petal-glow {from{opacity:.22}to{opacity:1;box-shadow:0 0 14px #ffdc8c6b}}
+@media(prefers-reduced-motion:reduce){.garden-bloom i{animation:none}}
 @media (orientation:portrait) {
   .run-toggle {bottom:max(10px,env(safe-area-inset-bottom))}
   .walk .wish {bottom:calc(max(10px,env(safe-area-inset-bottom)) + 53px)}

@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from "react";
+import GardenPortrait from "./GardenPortrait.jsx";
 import {gardenMaterial,WinterOutfit} from "./GardenAppearance.jsx";
 import {useFrame,useLoader} from "@react-three/fiber";
 import * as THREE from "three";
@@ -30,6 +31,15 @@ function rig(source,cat){
     return {upper,lower};
   });
   const positions=geometry.attributes.position;
+  if(!cat){
+    // Keep the collar and neck; the portrait supplies the head above them.
+    const faces=geometry.index.array,keep=[];
+    for(let i=0;i<faces.length;i+=3){
+      const a=faces[i],b=faces[i+1],c=faces[i+2];
+      if(Math.min(positions.getY(a),positions.getY(b),positions.getY(c))<.656)keep.push(a,b,c);
+    }
+    geometry.setIndex(keep);
+  }
   const indices=new Uint16Array(positions.count*4), weights=new Float32Array(indices.length);
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
@@ -37,9 +47,6 @@ function rig(source,cat){
     if(cat){
       const cheek=smooth(z,.3,.67)*(1-smooth(y,.44,.7))*smooth(y,.01,.25);
       positions.setXYZ(i,x*(1.06+cheek*.11),y,z);
-    }else if(y>.65 && z>.045){
-      const jaw=(1-smooth(y,.68,.78))*smooth(y,.65,.692);
-      positions.setXYZ(i,x*(1-.062*jaw),y,z-.004*smooth(z,.1,.117));
     }
     const arm=!cat && y>-.19 && Math.abs(x)>.179+Math.max(0,.43-y)*.144;
     const id=cat?(z>0?side:side+2):arm?side+2:side;
@@ -99,6 +106,7 @@ function Figure({control,still,cat=false}){
   return <group scale={cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
+      {!cat && <GardenPortrait neck={neck} still={still}/>}
       {!cat && <WinterOutfit control={control} still={still}/>}
     </group>
   </group>;

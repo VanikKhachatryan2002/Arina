@@ -93,6 +93,23 @@ function HomeLink(){
   </a>;
 }
 
+function GardenSession({exit,still}){
+  const [ready,setReady]=useState(false);
+  return <>
+    <Suspense fallback={null}>
+      <GardenWalk exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>
+    </Suspense>
+    {!ready && <div className="garden-loading" role="status">
+      <div className="garden-bloom" aria-hidden="true">
+        {Array.from({length:8},(_,i)=><i key={i} style={{"--petal":i}}/>)}
+      </div>
+      <strong>Сад тихих чудес</strong>
+      <span>Загружаем сад…</span>
+    </div>}
+    <button className="leave" onClick={exit}>← Назад</button>
+  </>;
+}
+
 function Birthday(){
   const [walking,walk] = useState(false);
   const leave = React.useCallback(()=>walk(false),[]);
@@ -116,12 +133,13 @@ function Birthday(){
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
   if(walking) {
-    const back = <button className="leave" onClick={leave}>← Вернуться в сад</button>;
+    const back = <>
+      <div className="garden-loading" role="alert">Не удалось открыть сад. Попробуй ещё раз позже.</div>
+      <button className="leave" onClick={leave}>← Назад</button>
+    </>;
     return <main className="winter journey">
       <SafeScene backup={back}>
-        <Suspense fallback={back}>
-          <GardenWalk exit={leave} still={still} wishes={wishes}/>
-        </Suspense>
+        <GardenSession exit={leave} still={still}/>
       </SafeScene>
     </main>;
   }

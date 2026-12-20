@@ -22,29 +22,14 @@ const catColor = `
 `;
 
 const portraitColor = `
-  bool hair = p.y>.623 && luma<.034 && (p.z<.05 || p.x>.06 || p.y>.815);
-  if(hair) diffuseColor.rgb=vec3(.043,.012,.006)+luma*vec3(2.1,.64,.22);
+  if(p.y>.51 && p.x<.08 && p.z>.012 && base.r-base.b>.068){
+    diffuseColor.rgb=mix(base,vec3(.73,.395,.296),smoothstep(.52,.635,p.y));
+  }
   if(p.y<.649 && p.y>-.12){
     float skin=smoothstep(.025,.092,base.r-base.b)*(1.-smoothstep(.33,.55,base.b));
     float jacket = 1.-skin;
     vec3 velvet=vec3(.019,.015,.026)*(.33+luma*1.7);
     diffuseColor.rgb=mix(base,velvet,jacket);
-  }
-  if(p.y>.65 && p.z>.055 && p.x<.076){
-    diffuseColor.rgb=mix(base,vec3(.78,.36,.25),.065);
-    float cheek=length((p.xy-vec2(.052,.766))/vec2(.031,.017));
-    diffuseColor.rgb+=vec3(.053,.004,.006)*(1.-smoothstep(.0,1.,cheek));
-    vec2 q=p.xy-vec2(.033,.809);
-    q.y-=.095*q.x;
-    float lid=length(q/vec2(.0146,.0062));
-    if(lid<1.22){
-      float r=length(q);
-      vec3 brown=mix(vec3(.014,.005,.002),vec3(.19,.076,.014),smoothstep(.002,.0035,r));
-      vec3 eye=mix(brown,vec3(.41,.29,.23),smoothstep(.0052,.0062,r));
-      eye=mix(eye,vec3(.036,.009,.006),smoothstep(.72,1.,lid)*smoothstep(-.004,.003,q.y));
-      eye+=vec3(.84)*(1.-smoothstep(.0003,.00125,length(q-vec2(.001,.002))));
-      diffuseColor.rgb=mix(eye,diffuseColor.rgb,smoothstep(.82,1.22,lid));
-    }
   }
 `;
 
@@ -113,11 +98,11 @@ function waves(){
   for(const s of [-1,1]){
     for(let i=0;i<10;i++){
       const t=i/9;
-      lock([[-.012,.946-.071*t,.033+.086*t],
-        [s*.047-.011,.937-.04*t,.055+.052*t],
-        [s*.084,.902-.037*t,.052+.045*t],
-        [s*.107,.844-.05*t,.041+.041*t],
-        [s*.119,.736-.024*t,.035+.032*t],
+      lock([[.010,.943-.046*t,.026+.046*t],
+        [s*.047+.006,.929-.035*t,.049+.039*t],
+        [s*.076,.892-.033*t,.048+.034*t],
+        [s*.091,.844-.05*t,.041+.032*t],
+        [s*.094,.736-.024*t,.035+.03*t],
         [s*.105,.648,.066+.025*t],
         [s*.158,.548,.079+.032*t],
         [s*.133,.47,.128+.022*t]],.0135,i);

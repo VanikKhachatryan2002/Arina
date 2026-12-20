@@ -9,9 +9,11 @@ import {Walker,Companion} from "./GardenCharacters.jsx";
 const palette = ["#ff91b4","#fff9df","#cba2ff","#ffbe58"];
 const stops = [[-2.25,4],[2.25,-1],[-2.25,-6],[2.25,-11]];
 function Girl({control, still, onNear, onReady}) {
-  useEffect(()=>onReady(true),[onReady]);
+  const frames=useRef(0);
   const body = useRef(), near = useRef(-1);
   useFrame(({camera}, delta)=>{
+    // Wait until the fully resolved canvas has rendered a frame.
+    if(frames.current<2 && ++frames.current===2)onReady(true);
     const dt = Math.min(delta,.09);
     const {keys, stick} = control;
     const held = (...codes)=>Number(codes.some(k=>keys.has(k)));
@@ -52,9 +54,8 @@ function Girl({control, still, onNear, onReady}) {
   </group>;
 }
 
-export default function GardenWalk({exit, still, wishes}) {
+export default function GardenWalk({exit, still, wishes,ready,onReady}) {
   const control=useRef({keys:new Set(),stick:{x:0,y:0},angle:0,pitch:0,x:0,z:8,audio:null,phase:0,speed:0,catPhase:0,catSpeed:0,running:false}).current;
-  const [loaded,setLoaded]=useState(false);
   const [running,setRunning]=useState(false);
   const [level,choose]=useState(()=>matchMedia("(pointer: coarse), (max-width:760px)").matches?1:2);
   const high=level===2;
@@ -86,6 +87,7 @@ export default function GardenWalk({exit, still, wishes}) {
     function down(e){
       if(e.altKey || e.metaKey || e.ctrlKey)return;
       if(e.code==="Escape")exit();
+      if(!ready)return;
       if(e.code.startsWith("Arrow"))e.preventDefault();
       control.keys.add(e.code);
     }
@@ -99,7 +101,7 @@ export default function GardenWalk({exit, still, wishes}) {
       window.removeEventListener("keyup",up);
       window.removeEventListener("blur",reset);
     };
-  },[control,exit]);
+  },[control,exit,ready]);
   return <section className="walk" aria-label="Прогулка по саду">
     <div className="viewport" onPointerDown={e=>{
       if(drag.current)return;
@@ -115,12 +117,11 @@ export default function GardenWalk({exit, still, wishes}) {
       <Canvas shadows={high?"percentage":false} camera={{fov:55,near:.06,far:90}} dpr={[1,[1,1.32,1.65][level]]}
         gl={{antialias:true, powerPreference:"high-performance"}}>
         <Conservatory {...{high,eco,still,stops,palette,pick,selected}}/>
-        <Girl control={control} still={still} onNear={setNear} onReady={setLoaded}/>
+        <Girl control={control} still={still} onNear={setNear} onReady={onReady}/>
         <Companion control={control} still={still}/>
       </Canvas>
     </div>
-    {!loaded && <div className="garden-loading" role="status">Открываем зимний сад…</div>}
-    <button className="leave" onClick={exit}>← Назад</button>
+    {ready && <>
     <div className="garden-settings">
       <button onClick={()=>choose((level+1)%3)}>Графика · {["Эко","Выс.","Ультра"][level]}</button>
       {(window.AudioContext||window.webkitAudioContext) && <button aria-pressed={sound} onClick={toggleSound}>{sound?"Звук вкл":"Звук выкл"}</button>}
@@ -142,5 +143,6 @@ export default function GardenWalk({exit, still, wishes}) {
       <div ref={dial}>✧</div>
     </div>
     {near!==-1 && <button className="wish primary" onClick={()=>pick(near)}>{near===4?"✉ Открыть письмо":"✿ Пожелание"}</button>}
+    </>}
   </section>;
 }
