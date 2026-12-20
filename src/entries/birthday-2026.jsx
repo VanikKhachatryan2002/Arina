@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import "../styles/birthday-2026.css";
 
 const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
+const GardenWalk = lazy(()=>import("../pages/GardenWalk.jsx"));
 const letter = `В этот день мне хочется пожелать тебе немного больше тепла, немного больше спокойствия и как можно больше добрых мгновений в жизни.
 
 Я понимаю, что сейчас тебе может быть особенно тяжело. И тебе совсем не обязательно сегодня улыбаться или делать вид, что всё хорошо.
@@ -81,6 +82,8 @@ function Surprise({card,setCard,go}) {
 }
 
 function Birthday(){
+  const [walking,walk] = useState(false);
+  const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
   const [pet,setPet] = useState(false);
   const [card,setCard] = useState(null);
@@ -100,6 +103,16 @@ function Birthday(){
   }
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
+  if(walking) {
+    const back = <button className="leave" onClick={leave}>← Вернуться в сад</button>;
+    return <main className="winter journey">
+      <SafeScene backup={back}>
+        <Suspense fallback={back}>
+          <GardenWalk exit={leave} still={still} wishes={wishes}/>
+        </Suspense>
+      </SafeScene>
+    </main>;
+  }
   return <main className={"winter place-"+place+(still?" still":"")}>
     <div className="world" aria-hidden="true">
       <SafeScene backup={backup}>
@@ -115,6 +128,7 @@ function Birthday(){
     <button className="pause" aria-label={still?"Включить движение":"Остановить движение"} onClick={()=>pause(!still)}>{still?"▷":"Ⅱ"}</button>
     <footer>
       <div role="status">{pet?"Мур-р-р… Спасибо за ласку, Арина!":place===2?(wishes[flower]||"Коснись цветка, чтобы он распустился."):place===1?"Котёнок кое-что для тебя приготовил.":"Котёнок приглашает тебя в гости."}</div>
+      {place===2 && <button className="primary stroll" onClick={()=>walk(true)}>Прогуляться по саду　→</button>}
       <div className="actions">
         {place===2 ? wishes.map((w,i)=><button key={i} aria-label={["Розовый цветок","Белый цветок","Сиреневый цветок","Золотой цветок"][i]} aria-pressed={flower===i} onClick={()=>{setPet(false);pick(i);}}>{<span aria-hidden="true" style={{color:["#ff98bb","#fffadc","#cca8ff","#ffd078"][i],fontSize:25}}>✿</span>}</button>):
         <button className="primary" onClick={place===0?()=>go(1):show}>{place===0?"Войти в домик":"Открыть подарок"}　→</button>}

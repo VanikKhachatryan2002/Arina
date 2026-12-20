@@ -10,13 +10,13 @@ const shapes = {
   pillar: new THREE.CylinderGeometry(1, 1, 1, 24),
 };
 
-function Piece({ kind = "box", p, s, c, r, glow = 0 }) {
+export function Piece({ kind = "box", p, s, c, r, glow = 0 }) {
   return <mesh position={p} scale={s} rotation={r} geometry={shapes[kind]}>
     <meshStandardMaterial color={c} emissive={c} emissiveIntensity={glow} />
   </mesh>;
 }
-const Ball = props => <Piece kind="ball" {...props} />;
-const row = (n, draw) => Array.from({length:n}, (_, i) => <React.Fragment key={i}>{draw(i)}</React.Fragment>);
+export const Ball = props => <Piece kind="ball" {...props} />;
+export const row = (n, draw) => Array.from({length:n}, (_, i) => <React.Fragment key={i}>{draw(i)}</React.Fragment>);
 
 function Kitten({ pet, onPet, still }) {
   const head = useRef(), tail = useRef();
