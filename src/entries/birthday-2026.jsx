@@ -1,6 +1,9 @@
 import React, {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
+import { notifyBirthdayOpen } from "../pages/visit-notification.mjs";
 import "../styles/birthday-2026.css";
+
+notifyBirthdayOpen().catch(error => console.warn("Не удалось отправить уведомление о посещении", error));
 
 const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
 const GardenWalk = lazy(()=>import("../pages/GardenWalk.jsx"));
@@ -81,6 +84,15 @@ function Surprise({card,setCard,go}) {
   </dialog>;
 }
 
+function HomeLink(){
+  return <a className="gift-home" href="./index.html" aria-label="Домой, на главную страницу" title="Домой">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/>
+    </svg>
+    <span>Домой</span>
+  </a>;
+}
+
 function Birthday(){
   const [walking,walk] = useState(false);
   const leave = React.useCallback(()=>walk(false),[]);
@@ -125,6 +137,7 @@ function Birthday(){
       <small>✧　22 декабря 2026　✧</small>
       <h1>{["Немного тепла для Арины","У тёплого камина","Сад тихих чудес"][place]}</h1>
     </header>
+    <HomeLink/>
     <button className="pause" aria-label={still?"Включить движение":"Остановить движение"} onClick={()=>pause(!still)}>{still?"▷":"Ⅱ"}</button>
     <footer>
       <div role="status">{pet?"Мур-р-р… Спасибо за ласку, Арина!":place===2?(wishes[flower]||"Коснись цветка, чтобы он распустился."):place===1?"Котёнок кое-что для тебя приготовил.":"Котёнок приглашает тебя в гости."}</div>

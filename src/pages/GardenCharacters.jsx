@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from "react";
+import {gardenMaterial,WinterOutfit} from "./GardenAppearance.jsx";
 import {useFrame,useLoader} from "@react-three/fiber";
 import * as THREE from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
@@ -33,6 +34,13 @@ function rig(source,cat){
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
     const side=x>0?1:0;
+    if(cat){
+      const cheek=smooth(z,.3,.67)*(1-smooth(y,.44,.7))*smooth(y,.01,.25);
+      positions.setXYZ(i,x*(1.06+cheek*.11),y,z);
+    }else if(y>.65 && z>.045){
+      const jaw=(1-smooth(y,.68,.78))*smooth(y,.65,.692);
+      positions.setXYZ(i,x*(1-.062*jaw),y,z-.004*smooth(z,.1,.117));
+    }
     const arm=!cat && y>-.19 && Math.abs(x)>.179+Math.max(0,.43-y)*.144;
     const id=cat?(z>0?side:side+2):arm?side+2:side;
     const limb=limbs[id];
@@ -45,7 +53,7 @@ function rig(source,cat){
   }
   geometry.setAttribute("skinIndex",new THREE.BufferAttribute(indices,4));
   geometry.setAttribute("skinWeight",new THREE.BufferAttribute(weights,4));
-  const mesh=new THREE.SkinnedMesh(geometry,source.material);
+  const mesh=new THREE.SkinnedMesh(geometry,gardenMaterial(source.material,cat));
   mesh.add(root);
   mesh.bind(new THREE.Skeleton(joints));
   mesh.castShadow=true;
@@ -58,7 +66,7 @@ function Figure({control,still,cat=false}){
   const model=useLoader(GLTFLoader,import.meta.env.BASE_URL+"assets/garden/"+file+".glb");
   const {mesh,limbs,neck,tail}=useMemo(()=>rig(model.scene.children[0],cat),[model,cat]);
   const holder=useRef(),blend=useRef(0);
-  useEffect(()=>()=>{mesh.geometry.dispose();mesh.skeleton.dispose();},[mesh]);
+  useEffect(()=>()=>{mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();},[mesh]);
   useFrame(({clock},dt)=>{
     const phase=cat?control.catPhase:control.phase;
     const speed=cat?control.catSpeed:control.speed;
@@ -81,7 +89,9 @@ function Figure({control,still,cat=false}){
         lower.rotation.x=-.14-amp*(.13+run*.48);
       }
     });
-    neck.rotation.y=.06*Math.sin(t*1.24)-stride*.05;
+    const glance=cat&&!still?(1-amp)*smooth(Math.cos(t*.86),.57,.96):0;
+    neck.rotation.y=.06*Math.sin(t*1.24)-stride*.05+.58*glance;
+    neck.rotation.x=-.43*glance;
     holder.current.rotation.y=Math.PI+stride*.042;
     holder.current.position.y=(cat ? .834:.956)+(cat ? .068:.027)*Math.abs(stride)+.004*Math.sin(t*2);
     if(tail)tail.rotation.y=.27*Math.sin(2*t)+stride*.12;
@@ -89,6 +99,7 @@ function Figure({control,still,cat=false}){
   return <group scale={cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
+      {!cat && <WinterOutfit control={control} still={still}/>}
     </group>
   </group>;
 }

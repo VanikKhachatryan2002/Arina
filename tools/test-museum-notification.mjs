@@ -53,3 +53,28 @@ test("the page sends only one museum event even if initialization repeats", asyn
   assert.equal(requests[0].payload.page, "museum");
   assert.ok(requests[0].payload.timestamp);
 });
+
+test("birthday visits send one gift email without location or device data", async t => {
+  const { notifyBirthdayOpen } = await import("../src/pages/visit-notification.mjs");
+  const emails = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    emails.push(JSON.parse(options.body));
+    return new Response("{}", { status: 201 });
+  });
+  const send = async (url, options) => {
+    assert.equal(url, "https://arina.sendemail.workers.dev");
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(), ["event", "page", "source", "timestamp"]);
+    assert.equal(body.event, "birthday-open");
+    assert.equal(body.page, "birthday-2026");
+    return worker.fetch(new Request(url, options), env);
+  };
+  await Promise.all([notifyBirthdayOpen(send), notifyBirthdayOpen(send)]);
+  assert.equal(emails.length, 1);
+  assert.match(emails[0].subject, /день рождения Арины/);
+  assert.match(emails[0].textContent, /Немного тепла для Арины/);
+  assert.equal(emails[0].to[0].email, env.TO_EMAIL);
+  const wrongPage = await worker.fetch(post({event:"birthday-open", page:"museum"}), env);
+  assert.equal(wrongPage.status, 400);
+});
