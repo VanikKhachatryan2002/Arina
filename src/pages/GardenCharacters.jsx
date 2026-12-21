@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from "react";
+import VanikHead from "./VanikHead.jsx";
 import {VanikStyle} from "./VanikStyle.jsx";
 import {vanikBody} from "./VanikBody.mjs";
 import GardenPortrait from "./GardenPortrait.jsx";
@@ -92,12 +93,12 @@ function DogNose({neck}){
   </group>;
 }
 
-function Figure({control,still,cat=false,home=false,vanik=false,portrait}){
+function Figure({control,still,cat=false,home=false,vanik=false}){
   const file=cat?"cat":vanik?"vanik":"woman";
   const model=useLoader(GLTFLoader,import.meta.env.BASE_URL+"assets/garden/"+file+".glb");
   const male=vanik&&!cat;
-  const modelRig=useMemo(()=>male?vanikBody(model.scene.children[0],home,portrait):
-    rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik,male,portrait]);
+  const modelRig=useMemo(()=>male?vanikBody(model.scene.children[0],home):
+    rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik,male]);
   const {mesh,limbs,neck,tail,blink}=modelRig;
   const holder=useRef(),blend=useRef(0);
   useEffect(()=>()=>{if(male)modelRig.dispose();else{
@@ -156,6 +157,7 @@ function Figure({control,still,cat=false,home=false,vanik=false,portrait}){
   return <group scale={vanik?(cat ? .495 : .998):cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
+      {male&&<VanikHead neck={neck} blink={blink}/>}
       {vanik&&!cat&&<VanikStyle home={home}/>}
       {!cat&&!vanik && <GardenPortrait neck={neck} still={still}/>}
       {vanik&&cat&&<DogNose neck={neck}/>}
@@ -168,14 +170,8 @@ function Figure({control,still,cat=false,home=false,vanik=false,portrait}){
   </group>;
 }
 
-function Vanik(props){
-  const portrait=useLoader(THREE.TextureLoader,import.meta.env.BASE_URL+"photos/album/07/vanik-smile.webp");
-  portrait.colorSpace=THREE.SRGBColorSpace;
-  return <Figure {...props} portrait={portrait}/>;
-}
-
 export function Walker(props){
-  return props.vanik?<Vanik {...props}/>:<Figure {...props}/>;
+  return <Figure {...props}/>;
 }
 
 export function HouseCat(props){

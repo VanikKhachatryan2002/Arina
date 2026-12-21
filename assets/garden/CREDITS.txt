@@ -17,3 +17,7 @@ Panorama tone-mapped to JPEG, textures resized, plant meshes selected for instan
 Vanik base mesh and material maps (CC0)
 https://mint.gg/free-3d-models/realistic-male-character
 Adapted and rigged at runtime in VanikBody.mjs.
+
+Custom portrait (vanik-head.glb), separate from the CC0 base model.
+Fitted locally from album photographs with MediaPipe Face Landmarker.
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker

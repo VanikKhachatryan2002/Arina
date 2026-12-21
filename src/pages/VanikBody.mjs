@@ -3,9 +3,33 @@ import {vanikMaterial} from "./vanik-skin.mjs";
 
 const smooth=THREE.MathUtils.smoothstep;
 
+// Shape the cloth and its separate seams in the same rest space (metres).
+// The shoulders carry the sleeves outward, without scaling the hands.
+export function athleticFit(x,y,z){
+  const ax=Math.abs(x),side=Math.sign(x);
+  const chest=smooth(y,.21,.43)*(1-smooth(y,.52,.645));
+  const waist=smooth(y,.02,.166)*(1-smooth(y,.166,.36));
+  const shoulder=smooth(y,.33,.51)*(1-smooth(y,.59,.67));
+  const sleeve=smooth(ax,.15+.19*Math.max(0,.4-y),.218+.19*Math.max(0,.4-y))*smooth(y,-.19,-.04);
+  const biceps=smooth(y,.224,.346)*(1-smooth(y,.458,.558));
+  const armCentre=.217+.33*Math.max(0,.47-y);
+  const deltoid=shoulder*smooth(ax,.062,.22);
+  const lateral=ax*(.065*chest-.074*waist)+.01*deltoid;
+  const arm=.013*shoulder+.003*biceps+.003*smooth(y,-.14,.18)
+    +(ax-armCentre)*(.06*biceps+.04*shoulder);
+  const front=smooth(z,-.07,.07);
+  const pec=.019+.007*smooth(ax,0,.092);
+  const torso=(front*pec-.009*(1-front))*chest-(front-.5)*.025*waist;
+  const armDepth=(z+.078)*(.117*biceps+.055*shoulder);
+  const thigh=smooth(-y,.05,.17)*(1-smooth(-y,.25,.43))*(1-smooth(ax,.215,.27));
+  return [x+side*(lateral*(1-sleeve)+arm*sleeve+.08*(ax-.13)*thigh),
+    y+.008*deltoid,
+    z+torso*(1-sleeve)+armDepth*sleeve+.075*(z+.04)*thigh];
+}
+
 // The GLB is a static clothed model. Keep its UVs and normal maps, but bind
 // the body and the outfit to the same skeleton in the model's rest space.
-export function vanikBody(source,home,portrait){
+export function vanikBody(source,home){
   const geometry=source.geometry.clone();
   const bones=[];
   function bone(parent,x,y,z){
@@ -19,8 +43,8 @@ export function vanikBody(source,home,portrait){
   const neck=bone(root,0,.673,-.018);
   const limbs=[-1,1,-1,1].map((s,i)=>{
     const leg=i<2;
-    const upper=leg?bone(root,s*.103,.007,-.038):bone(root,s*.205,.51,-.076);
-    const lower=leg?bone(upper,s*.039,-.465,-.008):bone(upper,s*.097,-.284,.008);
+    const upper=leg?bone(root,s*.103,.007,-.038):bone(root,s*.22,.518,-.076);
+    const lower=leg?bone(upper,s*.039,-.465,-.008):bone(upper,s*.082,-.292,.008);
     return {upper,lower};
   });
   const p=geometry.attributes.position;
@@ -42,16 +66,25 @@ export function vanikBody(source,home,portrait){
       geometry.attributes.normal.setXYZ(i,...normal);
     }
 
-    // Broader temples, tapered jaw, slightly recessed chin and a straighter
-    // nasal bridge. Blend into the neck without a separate head attachment.
-    const front=smooth(z,.03,.096);
-    const chin=Math.exp(-(((y-.712)/.031)**2))*front;
-    const bridge=Math.exp(-(((y-.798)/.018)**2+(x/.013)**2))*front;
+    // Fold the original chin and jaw into a tapered neck. Keep the
+    // cross-section below the ear, inside the new skull, as the head turns.
+    const throat=smooth(y,.656,.692);
+    const taper=smooth(y,.69,.73);
     const jacket=home?0:smooth(y,.002,.052)*(1-smooth(y,.545,.63));
-    const width=1+.064*head-.06*chin-.05*smooth(y,.19,.48)*(1-head);
     const drop=arm?0:(1-smooth(y,.044,.152))*smooth(y,.012,.032);
-    p.setXYZ(i,x*width+Math.sign(x)*jacket*(arm ? .005:.009),
-      y-.013*head-drop*(home ? .016:.08),z-.012*chin+.004*bridge+jacket*.011*Math.sign(z));
+    const [px,py,pz]=athleticFit(x+Math.sign(x)*jacket*(arm ? .005:.009),
+      y,z+jacket*.011*Math.sign(z));
+    const a=Math.atan2(x,z+.031);
+    const nx=Math.sin(a)*(.059-.016*taper);
+    const nz=Math.cos(a)*(.062-.012*taper)-.041+.014*taper;
+    p.setXYZ(i,THREE.MathUtils.lerp(px,nx,throat),
+      Math.min(.755,py+.026*taper)-drop*(home ? .016:.08),
+      THREE.MathUtils.lerp(pz,nz,throat));
+    if(throat>0){
+      const n=new THREE.Vector3().fromBufferAttribute(geometry.attributes.normal,i);
+      n.lerp(new THREE.Vector3(Math.sin(a),.12,Math.cos(a)),throat).normalize();
+      geometry.attributes.normal.setXYZ(i,...n);
+    }
   }
   geometry.setAttribute("restPosition",new THREE.BufferAttribute(rest,3));
   geometry.setAttribute("skinIndex",new THREE.BufferAttribute(indices,4));
@@ -61,6 +94,7 @@ export function vanikBody(source,home,portrait){
   const faces=geometry.index.array;
   for(let i=0;i<faces.length;i+=3){
     const a=faces[i],b=faces[i+1],c=faces[i+2];
+    if(Math.min(rest[a*3+1],rest[b*3+1],rest[c*3+1])>.72)continue;
     const y=(rest[a*3+1]+rest[b*3+1]+rest[c*3+1])/3;
     parts[y>.022&&y<.655?1:0].push(a,b,c);
   }
@@ -69,7 +103,7 @@ export function vanikBody(source,home,portrait){
   root.updateMatrixWorld(true);
   const skeleton=new THREE.Skeleton(bones);
   const blink={value:0};
-  const material=vanikMaterial(source.material,home,portrait,blink);
+  const material=vanikMaterial(source.material,home);
   parts.forEach((faces,i)=>{
     const part=new THREE.BufferGeometry();
     for(const [key,value] of Object.entries(geometry.attributes))part.setAttribute(key,value);
