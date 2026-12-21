@@ -128,6 +128,7 @@ export default function GardenPortrait({neck,still}){
     const t=still?0:clock.elapsedTime;
     const beat=(t+.36*Math.sin(.67*t))%4.7;
     material.userData.blink.value=still?0:1-THREE.MathUtils.smoothstep(Math.abs(beat-2.8),.026,.126);
+    material.userData.blink.value=Math.max(material.userData.blink.value,neck.userData.eyesClosed||0);
     head.current.morphTargetInfluences[0]=.18+.15*Math.sin(.83*t);
   });
   return <group ref={pivot} position={[0,.62,0]}>

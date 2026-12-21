@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef} from "react";
+import {gesture,ReactionEffect} from "./Reactions.jsx";
 import VanikHead from "./VanikHead.jsx";
 import {VanikStyle} from "./VanikStyle.jsx";
 import {vanikBody} from "./VanikBody.mjs";
@@ -31,6 +32,7 @@ function rig(source,cat,home,vanik){
     const upper=cat?bone(s*.16,-.06,i<2 ? .5:-.46,root):
       i<2?bone(s*.11,.01,0,root):bone(s*.192,.48,0,root);
     const lower=bone(0,cat?-.42:i<2?-.48:-.29,0,upper);
+    if(!cat&&i>=2)lower.position.set(s*.096,-.29,-.05);
     return {upper,lower};
   });
   const positions=geometry.attributes.position;
@@ -93,18 +95,31 @@ function DogNose({neck}){
   </group>;
 }
 
-function Figure({control,still,cat=false,home=false,vanik=false}){
+function Figure({control,still,visit,cat=false,home=false,vanik=false}){
   const file=cat?"cat":vanik?"vanik":"woman";
   const model=useLoader(GLTFLoader,import.meta.env.BASE_URL+"assets/garden/"+file+".glb");
   const male=vanik&&!cat;
   const modelRig=useMemo(()=>male?vanikBody(model.scene.children[0],home):
     rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik,male]);
   const {mesh,limbs,neck,tail,blink}=modelRig;
+  const place=home?"home":"garden";
+  const active=visit?.pair?.type==="together"?visit.pair:visit?.solo?.[male?"vanik":"arina"];
+  const cue=!cat&&active?.place===place?active:null;
   const holder=useRef(),blend=useRef(0);
   useEffect(()=>()=>{if(male)modelRig.dispose();else{
     mesh.geometry.dispose();mesh.material.dispose();mesh.skeleton.dispose();
   }},[modelRig,male,mesh]);
   useFrame(({clock},dt)=>{
+    if(!cat){
+      holder.current.rotation.set(0,0,0,'YXZ');
+      holder.current.position.set(0,0,0);
+      neck.userData.eyesClosed=0;
+      neck.rotation.z=0;
+      for(const {upper,lower} of limbs){
+        upper.rotation.set(0,0,0);
+        lower.rotation.set(0,0,0);
+      }
+    }
     const phase=cat?control.catPhase:control.phase;
     const speed=cat?control.catSpeed:control.speed;
     const amp=blend.current=still?0:THREE.MathUtils.damp(blend.current,Math.min(1,speed*1.4),14,dt);
@@ -148,6 +163,7 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
     neck.rotation.x=-.43*glance;
     holder.current.rotation.y=Math.PI+stride*.042;
     holder.current.position.y=(cat ? .834:male ? .948:.956)+(cat ? .068:.027)*Math.abs(stride)+.004*Math.sin(t*2);
+    if(cue)gesture(cue,modelRig,holder.current,male,still,control);
     if(home&&cat){
       holder.current.position.y-=.37*(control.curl||0);
       neck.rotation.x+=.36*(control.curl||0)-.44*(control.pet||0);
@@ -157,6 +173,7 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
   return <group scale={vanik?(cat ? .495 : .998):cat ? .31:.94}>
     <group ref={holder} rotation={[0,Math.PI,0]} position={[0,cat ? .834:.956,0]}>
       <primitive object={mesh}/>
+      {cue&&<ReactionEffect {...{cue,male,still}}/>}
       {male&&<VanikHead neck={neck} blink={blink}/>}
       {vanik&&!cat&&<VanikStyle home={home}/>}
       {!cat&&!vanik && <GardenPortrait neck={neck} still={still}/>}
@@ -165,7 +182,7 @@ function Figure({control,still,cat=false,home=false,vanik=false}){
         <torusGeometry args={[.305,.033,8,32]}/>
         <meshStandardMaterial color="#44291c"/>
       </mesh>}
-      {!vanik&&!cat && <WinterOutfit control={control} still={still} home={home}/>}
+      {!vanik&&!cat && <WinterOutfit cue={cue} control={control} still={still} home={home}/>}
     </group>
   </group>;
 }

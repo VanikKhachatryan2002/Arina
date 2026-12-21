@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from "react";
+import {reactions} from "./reactions.mjs";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import "../styles/shared-visit.css";
 
 const endpoint=import.meta.env.DEV
@@ -14,7 +15,32 @@ export function useVisit(active){
   const socket=useRef(null),peer=useRef(null);
   const [role,select]=useState(null),[place,locate]=useState(null);
   const [status,report]=useState(""),[lights,setLights]=useState({night:true,lamps:true});
+  const [emotes,enable]=useState(false),[pair,setPair]=useState(null);
+  const [solo,setSolo]=useState({}),[notice,tell]=useState("");
+  const timers=useRef({});
+  function reset(){
+    for(const timer of Object.values(timers.current))clearTimeout(timer);
+    timers.current={};
+    setPair(null);setSolo({});tell("");enable(false);
+  }
+  function message(text){
+    tell(text);
+    clearTimeout(timers.current.notice);
+    timers.current.notice=setTimeout(()=>tell(""),3200);
+  }
+  function play(msg){
+    const key=msg.from;
+    const cue={...msg,start:performance.now()};
+    setSolo(s=>({...s,[key]:cue}));
+    clearTimeout(timers.current[key]);
+    timers.current[key]=setTimeout(()=>setSolo(s=>({...s,[key]:null})),reactions[msg.name].duration*1000);
+  }
+  function perform(name,place){
+    if(role&&emotes)send({type:"react",name});
+    else if(!reactions[name].invite)play({from:role||"arina",name,place});
+  }
   function leave(){
+    reset();
     const ws=socket.current;
     socket.current=null;
     ws?.close();
@@ -30,7 +56,7 @@ export function useVisit(active){
     window.addEventListener("pagehide",leave);
     return ()=>{clearInterval(pulse);window.removeEventListener("pagehide",leave)};
   },[active,role]);
-  useEffect(()=>()=>socket.current?.close(),[]);
+  useEffect(()=>()=>{socket.current?.close();for(const t of Object.values(timers.current))clearTimeout(t)},[]);
   function join(name,code){
     leave();
     report("Соединяем…");
@@ -42,9 +68,25 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
+        enable(!!msg.reactions);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
+      if(msg.type==="solo")play(msg);
+      if(msg.type==="unavailable")message("Сейчас не получится. Попробуйте, когда оба будете на прогулке.");
+      if(msg.type==="invite"||msg.type==="together"){
+        const duration=msg.type==="invite"?18:msg.stage.approach+reactions[msg.name].duration+.25;
+        const remaining=msg.expiry-Date.now();
+        // Use the monotonic clock for animation, even on phones with skewed clocks.
+        const lag=Math.max(0,Math.min(210,duration*1000-remaining));
+        setPair({...msg,start:performance.now()+250-lag});
+        setSolo({});tell("");
+      }
+      if(msg.type==="end"){
+        setPair(p=>p?.id===msg.id?null:p);
+        if(msg.reason==="decline")message("Может быть, в другой раз 🤍");
+        if(msg.reason==="expired")message("Время приглашения истекло.");
+      }
       if(msg.type==="pose"){peer.current=msg;locate(msg.place);}
       if(msg.type==="left"){peer.current=null;locate(null);}
     };
@@ -54,15 +96,15 @@ export function useVisit(active){
       leave();report(errors[e.code]||"Нет связи. Сейчас прогулка в одиночку.");
     };
   }
-  function send(msg){
+  const send=useCallback(msg=>{
     const ws=socket.current;
     if(role&&ws?.readyState===1&&ws.bufferedAmount<8192)ws.send(JSON.stringify(msg));
-  }
+  },[role]);
   function light(key){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+  return {emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
 }
 
 export function VisitButton({visit}){

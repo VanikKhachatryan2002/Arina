@@ -1,0 +1,53 @@
+import React,{useEffect,useRef} from "react";
+import {reactions} from "./reactions.mjs";
+
+export default function Emotions({visit,place,stop}){
+  const {role,emotes,send,pair,solo,notice,perform}=visit;
+  const menu=useRef();
+  const same=role&&visit.place===place&&emotes;
+  const pending=pair?.type==="invite",incoming=pending&&role!==pair.from;
+  const self=role||"arina";
+  useEffect(()=>{
+    if(!emotes||!role)return;
+    send({type:"stage",place});
+    return ()=>send({type:"stage",place:null});
+  },[role,place,emotes,send]);
+  useEffect(()=>{
+    if(!pair)return;
+    menu.current?.close();
+    stop();
+  },[pair]);
+  function choose(name){
+    menu.current.close();
+    perform(name,place);
+  }
+  const hint=!role?"Войдите в «Прогулку вдвоём», чтобы пригласить друг друга.":
+    !emotes?"На сервере пока доступны только одиночные эмоции.":
+    !same?"Для приглашения нужно быть вместе в доме или в саду.":"Для действий вдвоём нужно согласие обоих.";
+  return <>
+    {!pair&&<button className="emote-open" onClick={()=>{stop();menu.current.showModal()}}>♡ Эмоции</button>}
+    <dialog className="visit-dialog emote-menu" aria-label="Эмоции" ref={menu}>
+      <h2>Эмоции</h2>
+      {[false,true].map(shared=><React.Fragment key={String(shared)}>
+        {shared&&<h3>Вдвоём</h3>}
+        <div className="emote-grid">
+          {Object.entries(reactions).filter(([,r])=>!!r.invite===shared).map(([name,r])=>
+            <button key={name} disabled={!!solo[self]||(shared&&!same)} onClick={()=>choose(name)}>
+              <span aria-hidden="true">{r.icon}</span>{r.label}
+            </button>)}
+        </div>
+      </React.Fragment>)}
+      <p>{hint}</p>
+      <button onClick={()=>menu.current.close()}>Закрыть</button>
+    </dialog>
+    {pair&&<div className="emote-invite" role="status">
+      <div>{reactions[pair.name].icon} {incoming?(pair.from==="vanik"?"Ваник":"Арина")+" "+reactions[pair.name].invite:
+        pending?"Ждём ответа…":reactions[pair.name].label}</div>
+      {incoming&&<button className="primary" onClick={()=>send({type:"reply",id:pair.id,accept:true})}>Принять</button>}
+      <button onClick={()=>send({type:incoming?"reply":"cancel",id:pair.id,accept:false})}>
+        {incoming?"Позже":pending?"Отменить":"Остановить"}
+      </button>
+    </div>}
+    {!pair&&notice&&<div className="emote-notice" role="status">{notice}</div>}
+  </>;
+}

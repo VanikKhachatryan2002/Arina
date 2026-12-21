@@ -26,3 +26,31 @@
   .walk .guide:has(.visit-button) br {display:none}
   .walk .guide .visit-button {grid-column:2;grid-row:1/3;margin:2px 8px}
 }
+
+.walk .emote-open,.walk .emote-invite,.walk .emote-notice {
+  position:absolute;left:50%;transform:translateX(-50%);z-index:4;
+  bottom:calc(24px + env(safe-area-inset-bottom));color:#fff3dd;
+  background:linear-gradient(120deg,#492b46f7,#20243df7);border:1px solid #ffc6b888;
+  box-shadow:0 5px 22px #0a071c55;text-align:center;font:15px/1.4 system-ui
+}
+.walk .emote-open {white-space:nowrap;padding:0 15px;min-height:44px}
+.walk .emote-invite,.walk .emote-notice {border-radius:22px;padding:10px 16px;width:min(92%,355px)}
+.walk .emote-invite button {margin:6px 4px 0;min-height:42px}
+.walk .emote-notice {bottom:calc(155px + env(safe-area-inset-bottom));pointer-events:none}
+.winter dialog.emote-menu {padding:18px 14px 12px;max-height:92dvh}
+.emote-menu h3 {font:normal 20px Georgia,serif;margin:12px 0 5px;color:#ffdcb3}
+.emote-grid {display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.winter .emote-grid button {border-radius:16px;margin:0;padding:8px 3px;line-height:1.25;min-height:67px;height:auto;
+  background:#ffffff0b;border:1px solid #f4d5a94d}
+.emote-grid span {display:block;font-size:22px;margin-bottom:3px}
+.emote-grid button:disabled {opacity:.46}
+.emote-grid button:enabled:is(:hover,:focus-visible) {background:#704358;border-color:#eac1a2}
+.winter .emote-menu p {font:14px/1.35 system-ui;color:#eacfb9}
+.walk:has(.emote-invite) :is(.stick,.guide,.home-actions,.wish,.run-toggle,.garden-settings){display:none}
+@media(max-width:550px){
+  .walk .emote-open {left:max(22px,env(safe-area-inset-left));transform:none;bottom:calc(148px + env(safe-area-inset-bottom));width:112px}
+}
+@media(max-height:480px){
+  .walk .emote-invite {bottom:6px;padding:4px 12px;font-size:13px;width:auto;min-width:280px}
+  .walk .emote-invite button {min-height:36px;margin:2px 3px}
+}

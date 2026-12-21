@@ -2,6 +2,8 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as THREE from "three";
 import {Walker,HouseCat} from "./GardenCharacters.jsx";
+import Emotions from "./Emotions.jsx";
+import {together} from "./paired-motion.mjs";
 import VisitPlayers from "./VisitPlayers.jsx";
 import {VisitButton} from "./SharedVisit.jsx";
 import CottageInterior from "./CottageInterior.jsx";
@@ -31,9 +33,15 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
   useFrame(({camera,clock},delta)=>{
     const dt=Math.min(delta,.074),t=clock.elapsedTime;
     if(frames.current<2&&++frames.current===2)onReady(true);
+    if(visit.pair?.type==="together"&&visit.pair.place==="home"&&!mode){
+      together(visit.pair,girl.current,c,vanik,camera,still);
+      focus.current.set(c.x,1.14,c.z);
+      c.yaw=0;
+      return;
+    }
     const sit=mode==="sofa",lie=mode==="bed",reading=mode==="book";
     const resting=sit||lie||reading;
-    const movable=ready&&!mode;
+    const movable=ready&&!mode&&!visit.pair;
     const key=(...keys)=>Number(keys.some(k=>c.keys.has(k)));
     let dx=0,dz=0;
     if(movable){
@@ -134,7 +142,7 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
   return <>
     <group ref={girl} position={[0,0,2]}>
       {!["sofa","bed","book"].includes(mode)&&<FloorShadow width={.93}/>}
-      <Walker vanik={vanik} control={c} still={still} home/>
+      <Walker visit={visit} vanik={vanik} control={c} still={still} home/>
     </group>
     <group ref={cat} position={[.65,0,2.28]} onClick={e=>{e.stopPropagation();if(e.delta<6)onCat();}}>
       <group><HouseCat vanik={vanik} control={c} still={still}/></group>
@@ -210,7 +218,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,openC
     function down(e){
       if(document.querySelector('dialog[open]')||card!==null||!ready||e.altKey||e.metaKey||e.ctrlKey)return;
       if(e.code==="Escape"){if(mode)close();else exit();return;}
-      if(mode)return;
+      if(mode||visit.pair)return;
       if(e.code==="KeyE"&&near&&!e.repeat){onAction(near);return;}
       if(e.code.startsWith("Arrow"))e.preventDefault();
       if(/^(Key[WASD]|Arrow)/.test(e.code))travel(null);
@@ -219,7 +227,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,openC
     const up=e=>c.keys.delete(e.code);
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",stop);
     return ()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",stop);};
-  },[ready,card,mode,near,exit,stop,c]);
+  },[ready,card,mode,near,exit,stop,c,visit.pair]);
   function steer(e){
     if(pointer.current!==e.pointerId)return;
     const v=joystickVector(e.clientX,e.clientY,e.currentTarget.getBoundingClientRect());
@@ -260,6 +268,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,openC
         }} onPointerMove={steer} onLostPointerCapture={()=>{
           c.stick={x:0,y:0};pointer.current=null;if(knob.current)knob.current.style.transform="";
         }}><div ref={knob}>✧</div></div>
+        <Emotions visit={visit} place="home" stop={()=>{stop();c.path=[];travel(null)}}/>
         <div className="home-actions">
           <button onClick={petCat} aria-label={vanik?"Погладить пса":"Позвать и погладить котика"}>🐾 {vanik?"Пёс":"Котик"}</button>
           <button onClick={()=>{stop();c.path=[];travel(null);setMode("menu")}}>Куда пойти?</button>

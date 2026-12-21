@@ -48,7 +48,10 @@ function clear(a,b){
 // Search a small grid only on a destination tap, then remove redundant turns.
 export function route(x,z,key){
   const [,tx,tz]=stops[key];
-  const goal={x:tx,z:tz},start={x,z},queue=[start],seen=new Set();
+  return routeTo(x,z,{x:tx,z:tz});
+}
+export function routeTo(x,z,goal){
+  const start={x,z},queue=[start],seen=new Set();
   for(let i=0;i<queue.length;i++){
     const node=queue[i];
     if(clear(node,goal)){

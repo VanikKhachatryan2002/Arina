@@ -1,3 +1,4 @@
+import {timing} from "./paired-motion.mjs";
 import React, {useMemo, useRef} from "react";
 import {useFrame} from "@react-three/fiber";
 import * as THREE from "three";
@@ -135,6 +136,17 @@ function waves(){
     }
   }
   const merged=mergeGeometries(parts);
+  // Only the front locks need to move away from the cheek.
+  const pos=merged.attributes.position;
+  const tucked=new THREE.BufferAttribute(new Float32Array(3*pos.count),3);
+  const smooth=THREE.MathUtils.smoothstep;
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i);
+    const factor=smooth(pos.getZ(i),-.092,.025)*smooth(y,.49,.69)*(1-smooth(y,.82,.94));
+    tucked.setZ(i,-.106*factor);
+  }
+  merged.morphAttributes.position=[tucked];
+  merged.morphTargetsRelative=true;
   parts.forEach(part=>part.dispose());
   return merged;
 }
@@ -152,21 +164,25 @@ function skirt(){
   return grid;
 }
 
-export function WinterOutfit({control,still,home=false}){
+export function WinterOutfit({control,still,home=false,cue}){
   const hair=useRef(),hem=useRef();
   const locks=useMemo(waves,[]),dress=useMemo(skirt,[]);
   useFrame(({clock})=>{
+    // Sweep front curls behind the cheek when the face tilts upward.
+    const tilt=cue?.name==="kiss"?timing(cue).weight:0;
+    hair.current.children[0].morphTargetInfluences[0]=tilt;
+    hair.current.rotation.x=0;
     if(still)return;
     const swing=Math.min(control.speed,1)*Math.sin(control.phase);
     hair.current.rotation.z=.045*swing+.011*Math.sin(clock.elapsedTime*1.4);
-    hair.current.rotation.x=.027*Math.abs(swing);
+    hair.current.rotation.x+=.027*Math.abs(swing);
     if(home)return;
     hem.current.rotation.y=swing*.052;
     hem.current.scale.z=1+.23*Math.abs(swing);
   });
   return <>
     <group ref={hair} position={[0,.873,0]}>
-      <mesh geometry={locks} position={[0,-.873,0]} castShadow>
+      <mesh args={[locks]} position={[0,-.873,0]} castShadow>
         <meshStandardMaterial vertexColors roughness={.52}/>
       </mesh>
     </group>

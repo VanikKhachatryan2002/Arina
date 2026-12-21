@@ -1,6 +1,8 @@
 import React, {useEffect, useRef, useState} from "react";
 import {Canvas, useFrame} from "@react-three/fiber";
 import * as THREE from "three";
+import Emotions from "./Emotions.jsx";
+import {together as performTogether} from "./paired-motion.mjs";
 import VisitPlayers from "./VisitPlayers.jsx";
 import {VisitButton} from "./SharedVisit.jsx";
 import Conservatory from "./Conservatory.jsx";
@@ -17,6 +19,11 @@ function Player({visit,vanik,control, still, onNear, onReady}) {
     // Wait until the fully resolved canvas has rendered a frame.
     if(frames.current<2 && ++frames.current===2)onReady(true);
     const dt = Math.min(delta,.09);
+    if(visit.pair?.type==="together"&&visit.pair.place==="garden"){
+      performTogether(visit.pair,body.current,control,vanik,camera,still);
+      control.angle=0;
+      return;
+    }
     const {keys, stick} = control;
     const held = (...codes)=>Number(codes.some(k=>keys.has(k)));
     control.angle += (held("KeyQ")-held("KeyE"))*dt*1.7;
@@ -61,7 +68,7 @@ function Player({visit,vanik,control, still, onNear, onReady}) {
     <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]} scale={[.36,.24,1]}>
       <circleGeometry args={[1,32]}/><meshBasicMaterial transparent opacity={.28} color="#2a111f" depthWrite={false}/>
     </mesh>
-    <Walker vanik={vanik} control={control} still={still}/>
+    <Walker visit={visit} vanik={vanik} control={control} still={still}/>
   </group>;
 }
 
@@ -99,7 +106,7 @@ export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
       if(document.querySelector("dialog[open]"))return;
       if(e.altKey || e.metaKey || e.ctrlKey)return;
       if(e.code==="Escape")exit();
-      if(!ready)return;
+      if(!ready||visit.pair)return;
       if(e.code.startsWith("Arrow"))e.preventDefault();
       control.keys.add(e.code);
     }
@@ -113,7 +120,7 @@ export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
       window.removeEventListener("keyup",up);
       window.removeEventListener("blur",reset);
     };
-  },[control,exit,ready]);
+  },[control,exit,ready,visit.pair]);
   return <section className="walk" aria-label="Прогулка по саду">
     <div className="viewport" onPointerDown={e=>{
       if(drag.current)return;
@@ -145,6 +152,7 @@ export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
         <span className="touch">Подойди к цветам с помощью джойстика. Проведи пальцем, чтобы повернуться.</span></>}
       <VisitButton visit={visit}/>
     </div>
+    <Emotions visit={visit} place="garden" stop={()=>{control.keys.clear();release();drag.current=null}}/>
     <button className="run-toggle" aria-pressed={running} onClick={()=>{
       control.running=!running;
       setRunning(!running);

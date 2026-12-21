@@ -59,3 +59,73 @@ test("limit repeated failures",t=>{
   for(let i=0;i<8;i++)join("vanik","wrong");
   assert.equal(join("vanik","wrong").status,429);
 });
+
+function visitors(t){
+  const join=setup(t);
+  const a=join("arina","alpha"),v=join("vanik","beta");
+  for(const p of [a,v]){
+    p.send({type:"stage",place:"home"});
+    p.send({type:"pose",pose:Array(14).fill(0),place:"home"});
+  }
+  return {a,v};
+}
+
+test("only the recipient can accept a specific invitation",t=>{
+  const {a,v}=visitors(t);
+  v.send({type:"react",name:"kiss",from:"arina",accept:true});
+  const invite=a.messages.at(-1);
+  assert.equal(invite.type,"invite");
+  assert.equal(invite.from,"vanik");
+  v.send({type:"reply",id:invite.id,accept:true});
+  a.send({type:"reply",id:invite.id+1,accept:true});
+  a.send({type:"react",name:"hug"});
+  assert.equal(a.messages.at(-1),invite);
+  a.send({type:"reply",id:invite.id,accept:true});
+  assert.equal(a.messages.at(-1).type,"together");
+  assert.deepEqual(a.messages.at(-1),v.messages.at(-1));
+  a.send({type:"cancel",id:invite.id});
+  assert.equal(v.messages.at(-1).reason,"cancel");
+  a.send({type:"reply",id:invite.id,accept:true});
+  assert.equal(a.messages.at(-1).type,"end");
+});
+test("decline, disconnect and scene change clear the invitation",t=>{
+  const {a,v}=visitors(t);
+  a.send({type:"react",name:"rose"});
+  v.send({type:"reply",id:v.messages.at(-1).id,accept:false});
+  assert.equal(a.messages.at(-1).reason,"decline");
+  v.send({type:"react",name:"waltz"});
+  a.send({type:"stage",place:null});
+  assert.equal(v.messages.at(-1).reason,"away");
+  const other=visitors(t);
+  other.v.send({type:"react",name:"hug"});
+  other.a.end();
+  assert.equal(other.v.messages.at(-2).reason,"away");
+});
+test("only allow known reactions and require a shared active scene",t=>{
+  const {a,v}=visitors(t);
+  const count=a.messages.length;
+  for(const name of ["__proto__","constructor","unknown",["wave"]])v.send({type:"react",name});
+  assert.equal(a.messages.length,count);
+  a.send({type:"react",name:"wave",extra:"secret"});
+  assert.deepEqual(v.messages.at(-1),{type:"solo",from:"arina",id:1,place:"home",name:"wave"});
+  a.send({type:"stage",place:"garden"});
+  v.send({type:"react",name:"kiss"});
+  assert.equal(v.messages.at(-1).type,"unavailable");
+});
+
+test("invitations expire and an old reply cannot accept the next one",t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const {a,v}=visitors(t);
+  a.send({type:"react",name:"kiss"});
+  const id=v.messages.at(-1).id;
+  t.mock.timers.tick(18001);
+  assert.equal(a.messages.at(-1).reason,"expired");
+  v.send({type:"react",name:"waltz"});
+  const next=a.messages.at(-1);
+  assert.equal(next.type,"invite");
+  a.send({type:"reply",id,accept:true});
+  assert.equal(a.messages.at(-1),next);
+  a.send({type:"reply",id:next.id,accept:true});
+  t.mock.timers.tick(14000);
+  assert.equal(a.messages.at(-1).reason,"done");
+});

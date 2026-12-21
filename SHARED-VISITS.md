@@ -14,3 +14,16 @@ The birthday page opens as Arina with the cat in solo mode. In either 3D scene, 
 The existing arina Worker serves both email and the new /visit WebSocket path. Deploy the Worker with `npx wrangler deploy` from this folder to apply the VisitRoom migration. Configure distinct production secrets using `npx wrangler secret put ARINA_CODE` and `npx wrangler secret put VANIK_CODE`. Keep existing email settings. Share each code privately. Publish the website separately through the existing Pages workflow. Production connects to wss://arina.sendemail.workers.dev/visit.
 
 Only one active connection per character is allowed. The room keeps positions, companion poses and lighting in memory. Lighting resets when both leave. Audio, gifts, window drawings and letters stay local. After a connection loss, rejoin with the code.
+
+## Reactions
+
+The «Эмоции» menu is available while walking. Waving, laughing, blowing a kiss
+and dancing solo work offline. The room relays them to a companion in the same
+scene. A kiss, hug, slow dance or rose requires both people to be walking in the
+same scene. Only the recipient can accept the 18-second invitation. Either
+person can stop a shared animation. Changing scenes or leaving cancels it.
+
+Publishing these features requires both the GitHub Pages build and the
+multiplayer Worker. Use the Cloudflare account for arina.sendemail.workers.dev
+and the existing wrangler.toml. The Worker imports src/pages/reactions.mjs.
+An older Worker still supports ordinary visits but cannot relay reactions.
