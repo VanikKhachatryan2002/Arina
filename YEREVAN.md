@@ -15,3 +15,39 @@ Local multiplayer requires `npm run dev:room` and `npm run dev`. Run `node --tes
 - The main approach is the central section of Abovyan Street from the OSRM route, trimmed to the local street network.
 - Local roads, square perimeter and buildings from the [OSM map extract](https://api.openstreetmap.org/api/0.6/map.json?bbox=44.506,40.173,44.519,40.182). The data was filtered for named streets and building outlines near Republic Square, simplified to whole metres and projected into local game coordinates. X is (44.51255 − longitude) × 85150, Z is (latitude − 40.17768) × 111100.
 - The source path ends at Abovyan Street, followed by the loop around Republic Square. Heights without mapped floor counts, facade textures and landscape are generated locally. The mountain skyline and the square's architecture are artistic approximations.
+
+## Republic Square and Abovyan
+
+This entry is JSX and native JavaScript modules. The city shares the existing React Three Fiber camera, controls, physics and room messages. It opens through the birthday page. In the driving menu, «Графика» cycles through four local presets. Low caps DPR at 1 and uses a shorter fog range without the asphalt normal map. Medium and High extend visibility and restore normals. Ultra adds a moving 1024 px directional shadow map. Contact shading, procedural lamps, holiday halos, fog and time switching work on all four.
+
+The detailed area covers the square, the way into Abovyan, Pavstos Buzand and Aram, with a margin for the adjoining blocks. One world unit equals one metre. The route retains the original centreline and collision envelope. The visual street profile matches nearby OSM segments by heading and distance, uses width tags where present, and otherwise assumes a 3.25 metre lane plus margins. Paved shoulders fill spare driving clearance. The square keeps its game width. Kerbs, maintenance covers, fountains, traffic signal states and parking are visual. The game uses the existing road and vehicle collision system. Most pavement heights and ramp locations are estimates.
+
+The local [district extract](src/pages/yerevan-center.json) is a derivative of [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It includes way and node IDs for reproducibility. Rebuild from a saved OSM JSON extract with `node tools/import-yerevan-center.mjs <file>`, or omit the filename for a one-time fetch of the documented [bounding box](https://api.openstreetmap.org/api/0.6/map.json?bbox=44.506,40.173,44.519,40.182). Keep the OSM notice on the minimap and the garage screen. Verify any changed IDs in the landmark table before updating the extract. The two map caches use the same local origin. Data is loaded from the site at runtime. The OSM API is only used by the offline tool.
+
+The game approximates façade openings, floor heights, stone colours, the portico, clock hands, fountain jets, lighting, snow, parking and retail signs. Armenian shop labels are generic art. The tuff palette uses mapped colours when available. Shape and material references include [the square](https://en.wikipedia.org/wiki/Republic_Square,_Yerevan), [Government House](https://commons.wikimedia.org/wiki/File:Yerevan_Republic_Square_Government_House_clock_tower.jpg), [the gallery](https://commons.wikimedia.org/wiki/File:The_National_Gallery_of_Armenia.jpg) and [the hotel](https://commons.wikimedia.org/wiki/File:Yerevan_Rep_square_Mariott.jpg). Textures, stone detailing, address plates and parked vehicles are generated locally. No external photographs are distributed.
+
+### Adding another block
+
+- Keep only geographic observations in the extract. Update the crop in tools/import-yerevan-center.mjs and use the same projection as the road layer. Check building outlines, relations with courtyards, lane widths and zebra crossings at street level. Existing playable centre lines and steering live in src/pages/yerevan-road.mjs.
+- Put surveyed height estimates and landmark treatments in src/pages/yerevan/buildings.mjs. The roof and tower heights use game estimates. The gallery silhouette and portico use estimated offsets inside the footprint. The extractor handles the gallery outer member specifically. Complex holes and other multipart buildings require manual review.
+- For photos, use a straight-on view of each bay plus overlapping left and right views. Record street, direction, time and any known dimension. Take a second photo from the same spot after dark for the window mask. Keep full-size originals outside the published tree. See [model and texture workflow](src/assets/yerevan/README.md).
+- Each district cell batches pavement, façade and road surfaces by material, and instances repeated fixtures. The local data and CPU meshes are prepared on entry. Only nearby groups join the scene, with detail ranges for trim and street objects. Meshes are retained for return trips and disposed on exit. Use the existing winter light pools, or add fixed sources before the lighting bake. The road combines baked occlusion with view-dependent lamp highlights. Ultra shares a 512 × 320 planar reflection pass across visible road cells, limited to one update every 32 ms. Lower settings use local lamp highlights.
+- Run `node --test tools/test-yerevan.mjs tools/test-yerevan-center.mjs` using a shell with glob expansion or provide the two test filenames separately. Run `npm run check`. Verify the view from the square towards the clock, from the island towards the fountains, and from Aram Street down Abovyan. Check that the driver's normal cameras, manual steering, assisted lap, car selector, third-person walk, holiday trim, entry links, and multiplayer work.
+
+### Rendering check
+
+Local Chrome with WebGL 2 on Intel HD Graphics 630, 1040 × 660 CSS pixels, DPR 1, High, night, holiday decorations on. Positions and targets use [x,y,z] in metres. Tests used the birthday entry in Vite, excluded HUD overlays and sampled Three.js renderer.info.render in the previous main render. The three comparisons use identical camera positions before and after the change. Traffic and flakes move. Draw calls vary with other cars. Timings are browser frame intervals, including vsync, not GPU timer queries.
+
+| Location | Position → target | Calls before / after | Before ms | After ms |
+| --- | --- | --- | --- | --- |
+| Clock | [21,3,-18] → [-95,11,-25] | 224 / 199 | 17 | 16.7 |
+| Gallery | [-22,3,2] → [-89,11,91] | 175 / 203 | 17 | 16.7 |
+| Abovyan | [-119,3,208] → [-47,5,125] | 429 / 338 | 16 | 16.7 |
+
+The initial samples used ten frames per view and the final samples used fifty after warm-up. The separate 46 second assisted drive with HUD and traffic recorded 2724 frame intervals, a mean of 60 fps, p95 17.9 ms and p99 25.4 ms. The detailed street view rose from 127,984 to 235,679 submitted triangles in these samples. Remeasure when importing a new block and on the target phone. Ultra has an additional reflection render and shadow pass.
+
+### Winter reference pass
+
+The supplied street, aerial and snow views informed the proportions of the Government House loggia, illuminated clock, entrance, arcades and the gallery pediment. The tower and portico take their orientation from square-facing edges in the local map. Window counts, clock hands, star placement, winter lighting and ornaments are artistic estimates. The ceremonial tree is retained at the game origin. The geometry, patterns, clock artwork, tricolour and light veil are generated locally. The photographs are used only for visual study.
+
+The benchmarking table above describes the first central district pass. Remeasure after landmark edits. The holiday variants add instanced ornaments and shared light batches. The tower and museum use the same local model replacement path as the other buildings.

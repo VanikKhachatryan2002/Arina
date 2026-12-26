@@ -1,6 +1,7 @@
 import React,{useMemo,useRef} from "react";
 import {useFrame} from "@react-three/fiber";
 import * as T from "three";
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {RoundedBox} from "@react-three/drei";
 import {cars} from "./yerevan-road.mjs";
 
@@ -43,7 +44,48 @@ function Part({p,s,color,lit=false,round=0,rot}){
     <mesh position={p} rotation={rot}><boxGeometry args={s}/>{mat}</mesh>;
 }
 const rubber="#13141b",chrome="#c6bbaa";
-export function Car({model,driver,paint,detail=false}){
+
+// A traffic car has no animated child parts. Bake its component transforms
+// and paint once, retaining the original shell, glass and wheel geometry.
+const TrafficBody=React.memo(function TrafficBody({model,paint}){
+  const original=useRef(),batch=useRef();
+  React.useLayoutEffect(()=>{
+    const root=original.current,parts=[];
+    root.updateWorldMatrix(true,true);
+    const inverse=root.matrixWorld.clone().invert();
+    root.traverse(o=>{
+      if(!o.isMesh||o.material.transparent)return;
+      const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+      g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld));
+      g.deleteAttribute("uv");
+      const n=g.attributes.position.count;
+      const rgb=new Float32Array(n*3);
+      for(let i=0;i<n;i++)o.material.color.toArray(rgb,i*3);
+      g.setAttribute("color",new T.BufferAttribute(rgb,3));
+      parts.push(g);
+    });
+    const combined=mergeGeometries(parts);
+    for(const part of parts)part.dispose();
+    if(!combined)return;
+    batch.current.geometry=combined;
+    root.visible=false;
+    const merged=batch.current;
+    merged.visible=true;
+    return ()=>{combined.dispose();merged.visible=false;root.visible=true};
+  },[model,paint]);
+  return <>
+    <group ref={original}><Vehicle model={model} paint={paint}/></group>
+    <mesh ref={batch}>
+      <meshLambertMaterial side={T.DoubleSide} vertexColors/>
+    </mesh>
+  </>;
+});
+
+export function Car(props){
+  return props.detail?<Vehicle {...props}/>:<TrafficBody model={props.model} paint={props.paint}/>;
+}
+
+function Vehicle({model,driver,paint,detail=false}){
   const {height:h,length,paint:base}=cars[model];
   const suv=model===2,coupe=model===0,color=paint||base;
   const shellTop=suv?1.08:.91;
@@ -97,14 +139,40 @@ export function Car({model,driver,paint,detail=false}){
         <Part p={[0,shellTop-.14,2.251]} s={[1.605,.078,.022]} color="#ff4c38" lit/>
         <pointLight color="#ff1625" position={[0,.48,2.59]} intensity={4} distance={3}/>
       </group>
-      <pointLight color="#fff0c5" position={[0,.85,-5.6]} intensity={21} distance={9}/>
+      <Headlights/>
     </>}
     <group ref={wheels}>{[-1,1].flatMap(s=>[-1,1].map(z=><group position={[s*.871,.344,z*1.385]} key={s+":"+z}>
       <mesh rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.349,.349,.25,22]}/><meshStandardMaterial color="#15151a"/></mesh>
       {detail&&<group position={[s*.127,0,0]}>
         <mesh rotation={[0,Math.PI/2,0]}><torusGeometry args={[.24,.019,6,24]}/><meshStandardMaterial color={chrome}/></mesh>
-        {[0,1,2,3,4].map(i=><Part key={i} p={[0,0,0]} s={[.028,.473,.027]} color="#928c88" rot={[i*.628,0,0]}/>)}
+        <Spokes/>
       </group>}
     </group>))}</group>
   </group>;
+}
+
+function Headlights(){
+  const lamp=useRef(),target=useRef();
+  React.useLayoutEffect(()=>{lamp.current.target=target.current},[]);
+  return <>
+    <object3D ref={target} position={[0,0,-15]}/>
+    <spotLight ref={lamp} color="#fff0d2" position={[0,.81,-2.25]} intensity={328}
+      distance={37} angle={.42} penumbra={.73} decay={1.75}/>
+  </>;
+}
+
+function Spokes(){
+  const mesh=useRef();
+  React.useLayoutEffect(()=>{
+    const m=mesh.current,transform=new T.Object3D();
+    for(let i=0;i<5;i++){
+      transform.rotation.x=i*Math.PI/5;
+      transform.updateMatrix();
+      m.setMatrixAt(i,transform.matrix);
+    }
+    m.computeBoundingSphere();
+  },[]);
+  return <instancedMesh ref={mesh} args={[null,null,5]}>
+    <boxGeometry args={[.028,.473,.027]}/><meshStandardMaterial color="#928c88"/>
+  </instancedMesh>;
 }

@@ -48,13 +48,18 @@ function spruce(){
 
 function ornaments(){
   const rand=randomStream(850),balls=[],lights=[];
-  // Swags of champagne lights with pearl and ruby ornaments.
+  // Red and gold baubles among fine, warm, scattered strands.
+  for(let i=0;i<890;i++){
+    const y=1.7+26.2*(1-Math.sqrt(rand())),r=skirt(y);
+    const size=.07+.114*rand();
+    balls.push([...polar(i*2.39996,y,r+.12),size,rand()<.66?"#bb1f20":"#ffc04b"]);
+  }
   for(let row=0;row<15;row++){
     const y=2.45+row*1.78,r=skirt(y),waves=Math.ceil(2+r*.89);
     const n=Math.ceil(r*43);
     for(let j=0;j<n;j++){
-      const a=j/n*tau,h=y+.41*Math.cos(a*waves+row*.63);
-      for(const dh of [0,.18])lights.push([...polar(a,h+dh,skirt(h+dh)+.16),dh?gold:ivory,.61]);
+      const a=j/n*tau,h=y+.16*Math.cos(a*waves+row*.63)+rand()*.6;
+      for(const dh of [0,.18])lights.push([...polar(a,h+dh,skirt(h+dh)+.16),dh?gold:ivory,.225+rand()*.19]);
     }
     for(let j=0;j<waves*3;j++){
       const a=(j*tau/3-row*.63)/waves,h=y+.41*Math.cos(a*waves+row*.63)-.36;
@@ -62,18 +67,18 @@ function ornaments(){
       balls.push([...polar(a,h,skirt(h)+.09),size,["#ce1736","#ef942c","#ffedce"][(row+j)%3]]);
     }
   }
-  for(let i=0;i<3500;i++){
+  for(let i=0;i<7700;i++){
     const h=1.4+27*(1-Math.sqrt(rand()));
-    lights.push([...polar(rand()*tau,h,skirt(h)+rand()*.26),rand()<.77?gold:ivory,.31+rand()*.52]);
+    lights.push([...polar(rand()*tau,h,skirt(h)+rand()*.28),rand()<.87?gold:ivory,.25+rand()*.35]);
   }
   for(let i=0;i<30;i++){
     const a=i*tau/30;
     for(let j=0;j<46;j++){
       const y=1.65+j*.58;
-      lights.push([...polar(a+y*.029,y,skirt(y)+.2),ivory,.52]);
+      lights.push([...polar(a+y*.029,y,skirt(y)+.2),gold,.38]);
     }
   }
-  lights.push([0,30.42,0,gold,9]);
+  lights.push([0,30.42,0,ivory,6.6]);
   return {balls,lights};
 }
 
@@ -127,26 +132,25 @@ function streetDecor(){
       sites.push([x,z]);span(x,z,s.yaw,6.4,8);
     }
   }
-  // Trace the cornices and the arches of the two landmarks in the square.
-  for(const [x,z,angle] of [[-76,-58,.78],[-70,72,2.35]]){
-    function bulb(u,y,v,c){
-      lights.push([x+u*Math.cos(angle)+v*Math.sin(angle),y,z+v*Math.cos(angle)-u*Math.sin(angle),c,.9]);
-    }
-    for(let i=-83;i<=83;i++){
-      const k=i*.4;
-      if(x===-76&&k>15&&k<29){
-        bulb(k,30.4,8.6,ivory);
-        continue;
-      }
-      bulb(k,18.5,7.65,ivory);
-      if(i%2===0)bulb(k,17.87,7.6,gold);
-    }
-    for(let i=-4;i<=4;i++){
-      if(x===-76&&i>=2)continue;
-      for(let j=0;j<=30;j++){
-        const a=Math.PI*j/30;
-        bulb(i*7+2.87*Math.cos(a),9.86+2.87*Math.sin(a),7.9,gold);
-      }
+  // Match the museum portico's local axes and bay spacing.
+  const angle=2.405;
+  function bulb(u,y,v,c){
+    lights.push([-106+u*Math.cos(angle)+v*Math.sin(angle),y,95+v*Math.cos(angle)-u*Math.sin(angle),c,.83]);
+  }
+  for(let i=-90;i<=90;i++){
+    bulb(i*.4,18.6,14.45,ivory);
+    if(!(i%2))bulb(i*.4,17.4,14.42,gold);
+  }
+  for(let i=-4;i<=4;i++)for(let j=0;j<=30;j++){
+    const a=Math.PI*j/30;
+    bulb(i*7.8+2.57*Math.cos(a),8.05+2.57*Math.sin(a),14.05,gold);
+  }
+  // Warm-white outline of the clock loggia, following the tower rotation.
+  const yaw=.91;
+  for(let side=0;side<4;side++){
+    const a=yaw+side*Math.PI*.5;
+    for(let i=-25;i<=25;i++)for(const [y,v] of [[31.13,9.2],[40.24,9.21]]){
+      lights.push([-105.82+i*.342*Math.cos(a)+v*Math.sin(a),y,-16.15+v*Math.cos(a)-i*.342*Math.sin(a),gold,.42]);
     }
   }
   return {posts,lights,wires:new Float32Array(wires)};
@@ -165,7 +169,7 @@ void main(){
   float dist=max(1.,-p.z);
   shade=tint*(.87+.13*sin(time*2.2+position.x*14.+position.y*46.));
   shade*=1.-smoothstep(92.,225.,dist);
-  gl_PointSize=clamp(size*scale/dist,2.2,85.);
+  gl_PointSize=clamp(size*scale/dist,1.65,68.);
   gl_Position=projectionMatrix*p;
 }`;
 const lightFragment=`
@@ -175,7 +179,7 @@ void main(){
   float d=length(gl_PointCoord-.5)*2.;
   if(d>1.)discard;
   float v=1.-smoothstep(.03,.24,d);
-  gl_FragColor=vec4((shade*(v+exp(-4.8*d))+.48*v*v)*brightness,1.);
+  gl_FragColor=vec4((shade*(v+exp(-5.2*d))+.29*v*v)*brightness,1.);
 }`;
 
 function Lights({rows,phase,still}){
@@ -185,7 +189,7 @@ function Lights({rows,phase,still}){
     const u=material.current.uniforms;
     u.time.value=still?0:clock.elapsedTime;
     u.scale.value=Math.min(gl.domElement.height,900);
-    u.brightness.value=.92-.31*(phase.current+1);
+    u.brightness.value=.85-.39*(phase.current+1);
   });
   const attributes=useMemo(()=>{
     const p=[],rgb=[],size=[],color=new T.Color();
@@ -227,8 +231,8 @@ function Decorations({balls,posts}){
   },[balls,posts]);
   return <>
     <instancedMesh ref={ornamentsRef} args={[null,null,balls.length]}>
-      <sphereGeometry args={[1,10,7]}/>
-      <meshPhongMaterial specular="#fff2c4" shininess={22} emissive="#511b08"/>
+      <sphereGeometry args={[1,7,5]}/>
+      <meshPhongMaterial specular="#ffda91" shininess={38} emissive="#341307"/>
     </instancedMesh>
     <instancedMesh ref={postsRef} args={[null,null,posts.length]}>
       <cylinderGeometry args={[.78,1,1,6]}/><meshLambertMaterial color="#363849"/>

@@ -1,6 +1,7 @@
 import React,{Suspense,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as T from "three";
+import {presets} from "./yerevan/Center.jsx";
 import {City} from "./YerevanCity.jsx";
 import {Car} from "./YerevanCars.jsx";
 import {Walker} from "./GardenCharacters.jsx";
@@ -81,10 +82,11 @@ function walk(c,dt){
   if(canWalk(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
   c.walker.speed=Math.min(1,Math.abs(speed));c.walker.phase+=dt*speed*4.4;
 }
-function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
+function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
   const body=useRef(),guestCar=useRef(),person=useRef(),guestPerson=useRef();
   const pool=useRef([]),focus=useRef(new T.Vector3()),cam=useRef(new T.Vector3());
   const lastMode=useRef("");
+  const lastHud=useRef({});
   useFrame(({camera,clock:timer},dt)=>{
     dt=Math.min(dt,.1);
     const time=clock(),msg=visit.peer.current;
@@ -179,15 +181,19 @@ function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,
       const road=lane.dist<lane.s.width?lane:nearest(target.x,target.z);
       const distance=Math.round(Math.hypot(target.x,target.z));
       const byTree=player.foot&&distance<15;
-      status({speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
+      const display={speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
         street:byTree?"У главной ёлки":road.s.name,
         remaining:byTree?"С Новым годом!":"До ёлки · "+distance+" м",
-        close:Math.hypot(c.x-c.person.x,c.z-c.person.z)<4,peerParked:same&&!peer.foot&&Math.abs(peer.speed)<.5});
+        close:Math.hypot(c.x-c.person.x,c.z-c.person.z)<4,peerParked:same&&!peer.foot&&Math.abs(peer.speed)<.5};
+      if(Object.keys(display).some(name=>lastHud.current[name]!==display[name])){
+        lastHud.current=display;
+        status(display);
+      }
       c.audio?.rev(player.speed);
     }
   });
   return <>
-    <City c={c.world} phase={c.sky} still={still}/>
+    <City quality={quality} c={c.world} phase={c.sky} still={still}/>
     <group ref={body}><Car model={c.model} driver={c} detail/></group>
     {guest>=0&&<group ref={guestCar}><Car model={guest%3} driver={peer} detail/></group>}
     {foot&&<group ref={person}><Suspense fallback={null}><Walker control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
@@ -207,6 +213,18 @@ export default function Yerevan({visit,still,exit}){
   const [c]=useState(()=>newCar(visit.vanik)),[peer]=useState(()=>newCar(!visit.vanik));
   const [garage,park]=useState(true),[view,change]=useState(0),[guest,setGuest]=useState(-1);
   const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
+  const [quality,setQuality]=useState(()=>{
+    try{
+      const saved=localStorage.getItem("yerevan-quality");
+      if(saved!==null&&presets[saved])return Number(saved);
+    }catch{}
+    return matchMedia("(pointer:coarse)").matches?1:2;
+  });
+  function changeQuality(){
+    const next=(quality+1)%presets.length;
+    setQuality(next);
+    try{localStorage.setItem("yerevan-quality",String(next))}catch{}
+  }
   const [foot,onFoot]=useState(false),[assist,help]=useState(true),[hud,status]=useState({});
   const map=useRef(),options=useRef();
   const {ride,send}=visit;
@@ -262,8 +280,8 @@ export default function Yerevan({visit,still,exit}){
         c.tilt=(e.clientY-c.dragY)*.036;
       }}
       onLostPointerCapture={()=>{c.orbit=0;c.tilt=0}}>
-      <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,1.4]} gl={{antialias:true}}>
-        <World {...{c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>
+      <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,presets[quality].dpr]} gl={{antialias:true}} onCreated={({gl})=>{gl.shadowMap.type=T.PCFShadowMap}}>
+        <World {...{quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>
       </Canvas>
     </div>
     <div className="drive-top">
@@ -308,6 +326,7 @@ export default function Yerevan({visit,still,exit}){
     </>}
     <dialog ref={options} className="visit-dialog road-menu">
       <h2>Поездка</h2>
+      <button className="quality" onClick={changeQuality}>Графика · {presets[quality].title} ›</button>
       <p>WASD или стрелки · Пробел — тормоз · C — камера · F — выйти или сесть. Потяни экран, чтобы осмотреться.</p>
       {!passenger&&<>
         <button onClick={cycle}>{lightNames[light]} ›</button>

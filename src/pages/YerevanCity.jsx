@@ -3,6 +3,8 @@ import * as T from "three";
 import {useFrame} from "@react-three/fiber";
 import {roads,sample,nearest,destination,length,clamp} from "./yerevan-road.mjs";
 import {NewYear} from "./YerevanHoliday.jsx";
+import {Center} from "./yerevan/Center.jsx";
+import {detailed,key} from "./yerevan/buildings.mjs";
 import data from "./yerevan-map.json";
 
 const skyVertex=`
@@ -29,10 +31,11 @@ void main(){
   vec2 cell=vec2(az,asin(clamp(p.y,-1.,1.)))*315.;
   float stars=fract(sin(dot(floor(cell),vec2(13.73,94.87)))*19717.);
   sky+=step(.995,stars)*(1.-smoothstep(.06,.48,length(fract(cell)-.5)))*(1.-max(day,gold))*smoothstep(.06,.23,p.y);
-  float peak=max(.215-.33*abs(az-.62),.146-.43*abs(az-.29));
-  float range=max(peak,.052+.021*sin(az*6.)+.012*cos(az*19.))+cloud;
+  // Ararat lies south-west of the square (+X west, -Z south).
+  float peak=max(.116-.32*abs(az-.58),.077-.38*abs(az-.44));
+  float range=max(peak,.039+.013*sin(az*6.)+.008*cos(az*19.))+cloud*.56;
   vec3 rock=mix(vec3(.068,.07,.15),vec3(.42,.45,.62),day)+gold*vec3(.18,.1,.13);
-  float snow=smoothstep(.155,.192,p.y+cloud+.014*sin(az*59.));
+  float snow=smoothstep(.074,.108,p.y+cloud+.011*sin(az*59.));
   if(p.y<range)sky=mix(rock,mix(vec3(.42,.46,.63),vec3(1.,.85,.75),max(gold,day)),snow);
   if(p.y<.044+.019*sin(az*8.)+.47*cloud)sky=rock*.72;
   gl_FragColor=vec4(sky,1.);
@@ -62,13 +65,13 @@ function foliage(){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
 
-function texture(kind){
+function texture(){
   const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
   const c=canvas.getContext("2d");
   let seed=17;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-  c.fillStyle=kind==="road"?"#45424a":"#d9ac97";c.fillRect(0,0,512,512);
-  if(kind!=="road"){
+  c.fillStyle="#d9ac97";c.fillRect(0,0,512,512);
+  {
     for(let j=0;j<32;j++)for(let i=-1;i<9;i++){
       c.fillStyle="rgba(84,24,26,"+rand()*.25+")";
       c.fillRect(i*64+j%2*32,j*16,63,15);
@@ -96,7 +99,7 @@ function texture(kind){
   }
   const im=c.getImageData(0,0,512,512);
   for(let i=0;i<im.data.length;i+=4){
-    const d=(rand()-.5)*(kind==="road"?32:19);
+    const d=(rand()-.5)*19;
     for(let k=0;k<3;k++)im.data[i+k]+=d;
   }
   c.putImageData(im,0,0);
@@ -141,39 +144,9 @@ function city(){
     for(let k=0;k<4;k++)q.rgb.push(color.r,color.g,color.b);
     q.idx.push(i,i+1,i+2,i,i+2,i+3);
   }
-  const joints=new Map();
-  const main=roads.filter(s=>s.main);
-  function join(a,b){
-    const scale=1/Math.max(1,1+a.dx*b.dx+a.dz*b.dz);
-    return [-(a.dz+b.dz)*scale,(a.dx+b.dx)*scale];
-  }
-  main.forEach((s,i)=>joints.set(s,[join(main[i-1]||s,s),join(s,main[i+1]||s)]));
-  function band(s,l,r,h,tint,kind="flat",start=-.06,end=s.len+.06){
-    function point(f,side){
-      const m=joints.get(s);
-      const fraction=clamp(f/s.len,0,1);
-      const offset=k=>m[0][k]*(1-fraction)+m[1][k]*fraction;
-      return [s.x+s.dx*f+(m?offset(0):-s.dz)*side,h,s.z+s.dz*f+(m?offset(1):s.dx)*side];
-    }
-    quad(kind,point(start,l),point(start,r),point(end,r),point(end,l),tint,(r-l)/7,(end-start)/7);
-  }
   const props={pole:[],bulb:[],leaves:[],roof:[],shade:[],stripe:[]};
   function prop(key,x,y,z,w,h,d,tint,ry=0){
     props[key].push({x,y,z,w,h,d,tint,ry});
-  }
-  for(const s of roads){
-    const w=s.width;
-    band(s,-w-2.75,w+2.75,.002,"#ced7e8");
-    band(s,-w,w,s.main ? .013:.009,"white","road",s.main?0:-.91,s.len+(s.main?0:.91));
-    if(s.main){
-      for(const side of [-1,1]){
-        band(s,side*w-.13,side*w+.13,.02,"#e1cfb5");
-        band(s,side*.1-.045,side*.1+.045,.02,"#efc679");
-      }
-      for(let i=8-s.at%8;i<s.len;i+=8){
-        for(const side of [-1,1])band(s,side*w*.5-.065,side*w*.5+.065,.021,"#fff5dd","flat",i,i+3.7);
-      }
-    }
   }
   const walls=["#fff6e5","#dbb9bb","#dfaea2","#fffdf6","#cca8a2"];
   function block(points,floors){
@@ -186,20 +159,21 @@ function city(){
     }
   }
   for(const [levels,p] of data.blocks){
-    if(p.some(([x,z])=>nearest(x,z,true).dist<8))continue;
+    if(detailed.has(key(p[0]))||p.some(([x,z])=>nearest(x,z,true).dist<8))continue;
     block(p,clamp(levels||Math.floor(3+rand()*5),2,11));
   }
   for(let d=0;d<destination;d+=12){
     const {s}=nearest(sample(d).x,sample(d).z,true);
     for(const side of [-1,1]){
-      const {x,z,yaw}=sample(d,(s.width+1.45)*side);
-      if(nearest(x,z).dist<s.width+.35)continue;
+      const {x,z,yaw}=sample(d,(s.width+1.28)*side);
+      const near=nearest(x,z);
+      if(near.dist<near.s.width+.34)continue;
       if(side>0&&[43,destination-185].some(at=>d>at-25&&d<at+5))continue;
       if(d%36===0){
         prop("pole",x,3.4,z,.14,6.8,.14,"#34333e");
         prop("roof",x-Math.cos(yaw)*side,6.75,z-Math.sin(yaw)*side,2.27,.11,.13,"#434252",-yaw);
         prop("bulb",x-Math.cos(yaw)*side*2,6.62,z-Math.sin(yaw)*side*2,.75,.19,.45,"#fff2c9",-yaw);
-      }else{
+      }else if(d<destination-340){
         const y=3.5+rand()*2;
         prop("pole",x,y/2,z,.31,y,.31,"#604039");
         prop("shade",x,.025,z,3,.01,3,"#45343e");
@@ -247,69 +221,23 @@ function Instances({rows,shape}){
   </instancedMesh>;
 }
 
-function Building({tower}){
-  const block=(x,y,z,w,h,d,color)=><mesh position={[x,y,z]}><boxGeometry args={[w,h,d]}/><meshLambertMaterial color={color}/></mesh>;
-  const stone=tower?"#ca8266":"#f4ce9d";
-  return <group>
-    {block(0,9,0,65,18,14,stone)}
-    {block(0,18,0,67,1,15,"#f3c39c")}
-    {block(0,1,0,67,2,16,"#8a5547")}
-    {Array.from({length:9},(_,i)=><group key={i} position={[(i-4)*7,0,7.14]}>
-      {block(0,5.9,0,5.18,8,.23,"#593c3d")}
-      <mesh position={[0,9.85,.18]}><circleGeometry args={[2.59,20,0,Math.PI]}/><meshBasicMaterial color="#573b41"/></mesh>
-      <mesh position={[0,9.86,.38]}><torusGeometry args={[2.85,.29,8,18,Math.PI]}/><meshLambertMaterial color="#ffe2b7"/></mesh>
-      {[-1,1].map(s=><group key={s}>
-        {block(s*2.84,5.8,.38,.56,8.1,.7,"#f4c797")}
-        <mesh position={[s*1.12,5,.21]}><planeGeometry args={[1.69,5.8]}/><meshBasicMaterial color="#f7b65f"/></mesh>
-      </group>)}
-      {block(0,15.3,.23,3.27,2.7,.5,"#755450")}
-    </group>)}
-    {tower&&<group position={[22,0,1]}>
-      {block(0,15,0,13,30,14,"#ca8165")}
-      {block(0,15,7.15,13.7,.76,.7,"#efd1a4")}
-      {block(0,18,7.15,13.7,.38,.7,"#efd1a4")}
-      {[-4.8,-2.4,0,2.4,4.8].map(k=><group key={k}>
-        {block(k,9.5,7.24,1.3,7,.32,"#874a38")}
-        {block(k,9.5,7.42,.94,6.6,.12,"#ffda97")}
-        {block(k,16.5,7.18,1.24,1.48,.3,"#7b4234")}
-      </group>)}
-      {block(0,30,0,15,1.3,15,"#f7d7ae")}
-      <mesh position={[0,34,0]}><coneGeometry args={[10,8,4]}/><meshLambertMaterial color="#684740"/></mesh>
-      <mesh position={[0,24,7.1]}><circleGeometry args={[4.2,48]}/><meshBasicMaterial color="#3f272d"/></mesh>
-      <mesh position={[0,24,7.2]}><torusGeometry args={[4,.18,8,48]}/><meshBasicMaterial color="#ffdc94"/></mesh>
-      {Array.from({length:12},(_,i)=><group key={i} position={[0,24,7.22]} rotation={[0,0,i*Math.PI/6]}>{block(0,3.38,0,.17,.66,.1,"#ffeba4")}</group>)}
-      {[1,-.86].map((a,i)=><group key={i} position={[0,24,7.3]} rotation={[0,0,a]}>{block(0,1.35-i*.36,0,.23,2.84-i*.7,.12,"#ffedc3")}</group>)}
-    </group>}
-  </group>;
-}
 function Square(){
-  const jets=useRef();
-  useFrame(({clock})=>jets.current.children.forEach((j,i)=>{j.scale.y=3+2*Math.sin(clock.elapsedTime*1.75+i*.55)+i%3}));
   return <group>
-    <group position={[-76,0,-58]} rotation={[0,.78,0]}><Building tower/></group>
-    <group position={[-70,0,72]} rotation={[0,2.35,0]}><Building/></group>
-    <group position={[-42,0,43]} rotation={[0,-.81,0]}>
-      <mesh position={[0,.29,0]} scale={[1,1,.42]}><cylinderGeometry args={[28,28,.58,64]}/><meshLambertMaterial color="#edd0af"/></mesh>
-      <mesh position={[0,.59,0]} rotation={[-Math.PI/2,0,0]} scale={[1,.42,1]}><circleGeometry args={[27,64]}/><meshStandardMaterial color="#2586aa" roughness={.19}/></mesh>
-      <group ref={jets}>{Array.from({length:21},(_,i)=><group key={i} position={[(i-10)*2.35,.6,0]}>
-        <mesh position={[0,.5,0]}><cylinderGeometry args={[.064,.24,1,7]}/><meshBasicMaterial transparent opacity={.84} color={["#84e6ff","#ffe7be","#ffa0c4"][i%3]}/></mesh>
-      </group>)}</group>
-    </group>
     <mesh position={[0,.05,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[13,64]}/><meshStandardMaterial color="#debda7"/></mesh>
     {[10,12.5].map(r=><mesh key={r} position={[0,.06,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[r-.24,r,64]}/><meshBasicMaterial color="#f6d596"/></mesh>)}
   </group>;
 }
 
 function Sign({at,caption,armenian}){
-  const p=sample(at,8.96);
+  const p=sample(at,10.15);
   const map=useMemo(()=>{
     const c=document.createElement("canvas");c.width=1024;c.height=320;
     const g=c.getContext("2d");
     g.fillStyle="#16416a";g.fillRect(0,0,1024,320);
     g.strokeStyle="#fcf5e1";g.lineWidth=9;g.strokeRect(12,12,1000,296);
     g.fillStyle="#fff9e5";g.textAlign="center";
-    g.font="bold 73px Arial";g.fillText(armenian,555,133,814);
-    g.font="bold 68px Arial";g.fillText(caption,555,238,814);
+    g.font="bold 73px Sylfaen, Arial";g.fillText(armenian,555,133,814);
+    g.font="bold 62px Arial";g.fillText(caption,555,238,814);
     g.font="bold 138px Arial";g.fillText("↑",93,201);
     const m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;return m;
   },[caption,armenian]);
@@ -322,6 +250,7 @@ function Sign({at,caption,armenian}){
 
 function LampGlow({rows}){
   const group=useRef();
+  const positions=useMemo(()=>new T.BufferAttribute(new Float32Array(72),3).setUsage(T.DynamicDrawUsage),[]);
   const tex=useMemo(()=>{
     const c=document.createElement("canvas");c.width=c.height=96;
     const ctx=c.getContext("2d"),g=ctx.createRadialGradient(48,48,0,48,48,47);
@@ -334,41 +263,51 @@ function LampGlow({rows}){
     let i=0;
     for(const {x,y,z} of rows){
       if(Math.hypot(x-camera.position.x,z-camera.position.z)>178)continue;
-      const g=group.current.children[i++];
-      if(!g)break;
-      g.visible=true;g.position.set(x,y-.1,z);g.material.opacity=.72;
+      positions.setXYZ(i++,x,y-.1,z);
+      if(i===24)break;
     }
-    for(;i<group.current.children.length;i++)group.current.children[i].visible=false;
+    positions.needsUpdate=true;
+    group.current.geometry.setDrawRange(0,i);
   });
-  return <group ref={group}>{Array.from({length:24},(_,i)=><sprite key={i} scale={[5,5,1]}>
-    <spriteMaterial map={tex} blending={T.AdditiveBlending} transparent depthWrite={false}/>
-  </sprite>)}</group>;
+  return <points ref={group} frustumCulled={false}>
+    <bufferGeometry><primitive attach="attributes-position" object={positions}/></bufferGeometry>
+    <pointsMaterial map={tex} size={5.2} transparent opacity={.72} blending={T.AdditiveBlending} depthWrite={false}/>
+  </points>;
 }
 
-export function City({phase,c,still}){
+function Plaza(){
+  const stone=useMemo(()=>{
+    const surface=document.createElement("canvas");surface.width=surface.height=512;
+    const g=surface.getContext("2d");
+    g.fillStyle="#594942";g.fillRect(0,0,512,512);
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      g.fillStyle=["#aa9285","#bea591","#ccab94","#bd9a87"][(i*19+j*37+i*j)%4];
+      if((i+j)%8===0||Math.abs(i-j)%8===0)g.fillStyle="#7c5e58";
+      g.fillRect(i*32,j*32,31.6,31.6);
+    }
+    const map=new T.CanvasTexture(surface);map.colorSpace=T.SRGBColorSpace;
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(242,242);map.anisotropy=4;
+    return map;
+  },[]);
+  React.useEffect(()=>()=>stone.dispose(),[stone]);
+  return <mesh position={[0,-.028,0]} rotation={[-Math.PI/2,0,0]}>
+    <planeGeometry args={[2600,2600]}/><meshLambertMaterial map={stone}/>
+  </mesh>;
+}
+
+export function City({phase,c,still,quality}){
   const {sections,props}=useMemo(city,[]);
   const sky=useRef(),hemi=useRef(),sun=useRef(),square=useRef();
+  const origin=useRef();
+  React.useLayoutEffect(()=>{sun.current.target=origin.current},[]);
   const uniforms=useMemo(()=>({day:{value:0},gold:{value:0}}),[]);
   const materials=useMemo(()=>{
     const build=map=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map});
-    const wall=build(texture("wall")),road=build(texture("road")),flat=build(null);
+    const wall=build(texture());
     wall.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
       outgoingLight+=vec3(1.,.56,.19)*smoothstep(.62,.91,diffuseColor.g)*smoothstep(.76,.95,diffuseColor.r)*.78;
       #include <opaque_fragment>`)};
-    const pools=winterLights(props.bulb);
-    for(const m of [flat,road]){
-      m.onBeforeCompile=shader=>{
-        shader.uniforms.pools={value:pools};
-        shader.vertexShader="varying vec2 ground;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
-          #include <begin_vertex>
-          ground=position.xz/1024.+.5;`);
-        shader.fragmentShader="varying vec2 ground;uniform sampler2D pools;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
-          float light=texture2D(pools,ground).a;
-          outgoingLight+=light*vec3(.19,.085,.027)*(.36+diffuseColor.r);
-          #include <opaque_fragment>`);
-      };
-    }
-    return {wall,road,flat,pools};
+    return {wall};
   },[props]);
   React.useEffect(()=>()=>{for(const m of Object.values(materials)){m.map?.dispose();m.dispose()}},[materials]);
   const dayHaze=useMemo(()=>[new T.Color("#282f53"),new T.Color("#d6dce4"),new T.Color("#edaa8e")],[]);
@@ -378,9 +317,14 @@ export function City({phase,c,still}){
     sky.current.material.uniforms.gold.value=gold;
     sky.current.position.copy(camera.position);
     scene.fog.color.copy(dayHaze[0]).lerp(dayHaze[1],day).lerp(dayHaze[2],gold);
-    hemi.current.intensity=1.42+day*.73+gold*.58;
-    sun.current.intensity=.54+day*1.69+gold*1.43;
-    square.current.visible=Math.hypot(c.x,c.z)<510;
+    hemi.current.intensity=1.64+day*.51+gold*.49;
+    hemi.current.color.set("#cbd7ff").lerp(dayHaze[1],day).lerp(dayHaze[2],gold*.28);
+    sun.current.color.set("#ffcc9c").lerp(dayHaze[1],day).lerp(dayHaze[2],gold);
+    sun.current.intensity=1.12+day*1.29+gold*1.38;
+    const x=Math.floor(c.x/8)*8,z=Math.floor(c.z/8)*8;
+    origin.current.position.set(x,0,z);
+    sun.current.position.set(x+66,43+day*48-gold*17,z-94);
+    square.current.visible=Math.hypot(c.x,c.z)<425;
   });
   return <>
     <fog attach="fog" args={["#df987d",80,372]}/>
@@ -389,14 +333,18 @@ export function City({phase,c,still}){
       <shaderMaterial side={T.BackSide} depthWrite={false} uniforms={uniforms} vertexShader={skyVertex} fragmentShader={skyFragment}/>
     </mesh>
     <hemisphereLight ref={hemi} args={["#f0edff","#9d98c4",1.6]}/>
-    <directionalLight ref={sun} position={[40,38,-65]} color="#ffdeb3"/>
-    <mesh position={[0,-.028,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[2600,2600]}/><meshLambertMaterial color="#9ca5bd"/></mesh>
+    <directionalLight ref={sun} color="#ffdeb3" castShadow={quality===3}
+      shadow-mapSize={[1024,1024]} shadow-normalBias={.085} shadow-bias={-.00035}
+      shadow-camera-left={-68} shadow-camera-right={68} shadow-camera-top={68}
+      shadow-camera-bottom={-68} shadow-camera-near={1} shadow-camera-far={285}/>
+    <object3D ref={origin}/>
+    <Plaza/>
     {sections.map(({g,kind},i)=><mesh key={i} geometry={g} material={materials[kind]}/>)}
     {Object.entries(props).map(([shape,rows])=>rows.length?<Instances key={shape} rows={rows} shape={shape}/>:null)}
+    <Center still={still} phase={phase} quality={quality} bulbs={props.bulb} bake={winterLights}/>
     <LampGlow rows={props.bulb}/>
     <NewYear phase={phase} still={still}/>
-    <Sign at={43} caption="Ул. Абовяна" armenian="Աբովյան փող."/>
-    <Sign at={destination-185} caption="Площадь Республики" armenian="Հանրապետության հր."/>
+    <Sign at={destination-155} caption="Площадь Республики" armenian="Հանրապետության հր."/>
     <group ref={square}><Square/></group>
   </>;
 }
