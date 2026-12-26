@@ -129,3 +129,37 @@ test("invitations expire and an old reply cannot accept the next one",t=>{
   t.mock.timers.tick(14000);
   assert.equal(a.messages.at(-1).reason,"done");
 });
+
+const roadFrame={type:"drive",pose:[-1650,3800,.65,0,1,0,0,0,0,0,1]};
+test("passenger invite requires both cars to stop and the other user to accept",t=>{
+  const {a,v}=visitors(t);
+  v.send(roadFrame);
+  v.send({type:"offer"});
+  assert.equal(v.messages.at(-1).type,"parkFirst");
+  a.send({...roadFrame,extra:"private"});
+  assert.deepEqual(v.messages.at(-1),{...roadFrame,place:"city"});
+  v.send({type:"offer"});
+  const invite=a.messages.at(-1);
+  assert.equal(invite.driver,"vanik");
+  v.send({type:"board",id:invite.id});
+  assert.equal(a.messages.at(-1).type,"offer");
+  a.send({type:"board",id:invite.id});
+  assert.equal(v.messages.at(-1).type,"aboard");
+  a.send({type:"roadExit"});
+  assert.equal(v.messages.at(-2).type,"rideEnd");
+  assert.equal(v.messages.at(-1).type,"left");
+});
+test("invalid vehicle snapshots are ignored and walking invites cannot run in cars",t=>{
+  const {a,v}=visitors(t);
+  v.send(roadFrame);a.send(roadFrame);
+  const before=a.messages.length;
+  v.send({...roadFrame,pose:[]});
+  v.send({...roadFrame,pose:roadFrame.pose.with(4,12)});
+  v.send({type:"react",name:"kiss"});
+  assert.equal(a.messages.length,before);
+  a.send({type:"offer"});
+  const {id}=v.messages.at(-1);
+  v.send({...roadFrame,pose:roadFrame.pose.with(3,7)});
+  v.send({type:"board",id});
+  assert.equal(v.messages.at(-1).type,"rideEnd");
+});

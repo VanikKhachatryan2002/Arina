@@ -8,6 +8,7 @@ notifyBirthdayOpen().catch(error => console.warn("Не удалось отпра
 
 const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
 const CottageWalk = lazy(()=>import("../pages/CottageWalk.jsx"));
+const Yerevan = lazy(()=>import("../pages/Yerevan.jsx"));
 const GardenWalk = lazy(()=>import("../pages/GardenWalk.jsx"));
 const letter = `В этот день мне хочется пожелать тебе немного больше тепла, немного больше спокойствия и как можно больше добрых мгновений в жизни.
 
@@ -95,11 +96,11 @@ function HomeLink(){
   </a>;
 }
 
-function Visit({visit,exit,still,home=false,garden,card,openCard}){
+function Visit({visit,exit,still,home=false,garden,drive,card,openCard}){
   const [ready,setReady]=useState(false);
   return <>
     <Suspense fallback={null}>
-      {home?<CottageWalk visit={visit} {...{exit,still,garden,card,openCard,ready}} onReady={setReady}/>:
+      {home?<CottageWalk visit={visit} {...{exit,still,garden,drive,card,openCard,ready}} onReady={setReady}/>:
         <GardenWalk visit={visit} exit={exit} still={still} wishes={wishes} onReady={setReady} ready={ready}/>}
     </Suspense>
     {!ready && <div className="garden-loading" role="status">
@@ -116,7 +117,8 @@ function Visit({visit,exit,still,home=false,garden,card,openCard}){
 function Birthday(){
   const [inside,enter]=useState(false);
   const [walking,walk] = useState(false);
-  const visit=useVisit(walking||inside);
+  const [city,drive]=useState(false);
+  const visit=useVisit(walking||inside||city);
   const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
   const [pet,setPet] = useState(false);
@@ -138,6 +140,15 @@ function Birthday(){
   function cottage(){go(1);enter(true);}
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
+  if(city)return <main className="winter journey">
+    <SafeScene key={visit.role||"solo"} backup={<div className="garden-loading" role="alert">
+      Не удалось загрузить город.<button onClick={()=>drive(false)}>← Назад</button>
+    </div>}>
+      <Suspense fallback={<div className="garden-loading" role="status">Загружаем Ереван…</div>}>
+        <Yerevan visit={visit} still={still} exit={()=>drive(false)}/>
+      </Suspense>
+    </SafeScene>
+  </main>;
   if(walking||inside) {
     const back = <>
       <div className="garden-loading" role="alert">Не удалось загрузить прогулку. Попробуй ещё раз позже.</div>
@@ -145,7 +156,7 @@ function Birthday(){
     </>;
     return <main className="winter journey">
       <SafeScene key={(walking?"garden":"cottage")+(visit.role||"solo")} backup={back}>
-        <Visit visit={visit} home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
+        <Visit visit={visit} drive={()=>drive(true)} home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
           card={card} openCard={setCard}/>
       </SafeScene>
       {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}
@@ -172,6 +183,7 @@ function Birthday(){
       <div className="actions">
         {place===2 ? wishes.map((w,i)=><button key={i} aria-label={["Розовый цветок","Белый цветок","Сиреневый цветок","Золотой цветок"][i]} aria-pressed={flower===i} onClick={()=>{setPet(false);pick(i);}}>{<span aria-hidden="true" style={{color:["#ff98bb","#fffadc","#cca8ff","#ffd078"][i],fontSize:25}}>✿</span>}</button>):
         <button className="primary" onClick={place===0?cottage:show}>{place===0?"Войти в домик":"Открыть подарок"}　→</button>}
+        {place===0&&<button className="city-link" onClick={()=>drive(true)}>Ереван ↗</button>}
         <button onClick={onPet} aria-label="Погладить котёнка" title="Погладить котёнка">🐾</button>
       </div>
       <nav aria-label="Прогулка">

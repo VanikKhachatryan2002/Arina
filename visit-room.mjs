@@ -30,7 +30,7 @@ export class VisitRoom {
     const me=this.players.get(role);
     const peer=this.players.get(role==="vanik"?"arina":"vanik");
     const place=me.frame?.place;
-    const ready=p=>place&&p?.stage===place&&p.frame?.place===place;
+    const ready=p=>place&&place!=="city"&&p?.stage===place&&p.frame?.place===place;
     const pair=this.pair;
     if(msg.type==="cancel"){
       if(pair&&msg.id===pair.id)this.end("cancel");
@@ -59,6 +59,49 @@ export class VisitRoom {
       this.schedule({...event,type:"invite"},18);
     }else me.send({type:"unavailable"});
   }
+  // Invitations bind the driver to the authenticated socket. The passenger
+  // observes its snapshots and can return to their own car at any time.
+  drive(role,msg){
+    const me=this.players.get(role),peer=this.players.get(role==="vanik"?"arina":"vanik");
+    if(msg.type==="drive"){
+      const p=msg.pose;
+      if(!Array.isArray(p)||p.length!==11||!p.every(Number.isFinite)||
+        [0,1,5,6].some(i=>Math.abs(p[i])>5000)||Math.abs(p[3])>40||
+        ![0,1,2].includes(p[4])||![0,1].includes(p[8])||![0,1].includes(p[9])||
+        ![0,1,2,3].includes(p[10]))return;
+      if(this.pair||p[8]||(this.ride?.type==="offer"&&Math.abs(p[3])>1))this.stopRide();
+      if(this.pair)this.end("away");
+      me.stage="city";
+      me.frame={type:"drive",place:"city",pose:p};
+      peer?.send(me.frame);
+    }else if(msg.type==="roadExit"){
+      if(me.stage==="city"){
+        this.stopRide();me.stage=null;me.frame=null;peer?.send({type:"left"});
+      }
+    }else if(msg.type==="offer"){
+      if(this.ride||Date.now()<me.next)return;
+      if(![me,peer].every(p=>p?.frame?.place==="city"&&!p.frame.pose[8]&&Math.abs(p.frame.pose[3])<=1)){
+        me.send({type:"parkFirst"});return;
+      }
+      me.next=Date.now()+2000;
+      this.ride={type:"offer",driver:role,id:++this.serial};
+      this.broadcast(this.ride);
+      this.rideTimer=setTimeout(()=>this.stopRide(),20000);
+    }else if(this.ride&&this.ride.id===msg.id){
+      if(msg.type==="rideEnd")this.stopRide();
+      if(msg.type==="board"&&this.ride?.type==="offer"&&role!==this.ride.driver){
+        clearTimeout(this.rideTimer);
+        this.ride.type="aboard";
+        this.broadcast(this.ride);
+      }
+    }
+  }
+  stopRide(){
+    if(!this.ride)return;
+    clearTimeout(this.rideTimer);
+    this.ride=null;
+    this.broadcast({type:"rideEnd"});
+  }
   fetch(request){
     const ip=request.headers.get("CF-Connecting-IP")||"local";
     const now=Date.now();
@@ -74,6 +117,7 @@ export class VisitRoom {
       done=true;
       if(this.players.get(role)?.socket===socket){
         this.players.delete(role);
+        this.stopRide();
         this.end('away');
         other()?.send({type:"left"});
         if(!this.players.size)this.lights={night:true,lamps:true};
@@ -103,10 +147,13 @@ export class VisitRoom {
         }
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
-        this.players.set(role,{socket,send,get frame(){return last;}});
-        send({type:"joined",role,reactions:true,...this.lights});
+        this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
+        send({type:"joined",role,reactions:true,driving:true,...this.lights});
         if(other()?.frame)send(other().frame);
+      }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){
+        this.drive(role,msg);
       }else if(msg.type==="pose"){
+        if(last?.place==="city")this.stopRide();
         // Two transforms, walk speed, seat, curl, pet reaction and pet speed.
         if(!["home","garden"].includes(msg.place)||!Array.isArray(msg.pose)||
           msg.pose.length!==14||!msg.pose.every(n=>Number.isFinite(n)&&Math.abs(n)<=32))return close(4000);
@@ -115,6 +162,7 @@ export class VisitRoom {
         other()?.send(last);
       }else if(msg.type==="stage"){
         const player=this.players.get(role);
+        if(player.stage==='city')this.stopRide();
         player.stage=["home","garden"].includes(msg.place)?msg.place:null;
         if(this.pair&&player.stage!==this.pair.place)this.end("away");
       }else if(["react","cancel","reply"].includes(msg.type)){

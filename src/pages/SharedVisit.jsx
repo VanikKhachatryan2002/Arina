@@ -17,10 +17,12 @@ export function useVisit(active){
   const [status,report]=useState(""),[lights,setLights]=useState({night:true,lamps:true});
   const [emotes,enable]=useState(false),[pair,setPair]=useState(null);
   const [solo,setSolo]=useState({}),[notice,tell]=useState("");
+  const [driving,setDriving]=useState(false),[ride,setRide]=useState(null);
   const timers=useRef({});
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
+    setDriving(false);setRide(null);
     setPair(null);setSolo({});tell("");enable(false);
   }
   function message(text){
@@ -68,7 +70,7 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
-        enable(!!msg.reactions);
+        enable(!!msg.reactions);setDriving(!!msg.driving);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
@@ -87,7 +89,10 @@ export function useVisit(active){
         if(msg.reason==="decline")message("Может быть, в другой раз 🤍");
         if(msg.reason==="expired")message("Время приглашения истекло.");
       }
-      if(msg.type==="pose"){peer.current=msg;locate(msg.place);}
+      if(msg.type==="offer"||msg.type==="aboard")setRide(msg);
+      if(msg.type==="parkFirst")message("Для приглашения остановите обе машины.");
+      if(msg.type==="rideEnd"||msg.type==="left")setRide(null);
+      if(msg.type==="drive"||msg.type==="pose"){peer.current=msg;locate(msg.place);}
       if(msg.type==="left"){peer.current=null;locate(null);}
     };
     ws.onclose=e=>{
@@ -104,7 +109,7 @@ export function useVisit(active){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+  return {driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
 }
 
 export function VisitButton({visit}){
@@ -112,7 +117,7 @@ export function VisitButton({visit}){
   const dialog=useRef();
   const [choice,choose]=useState("arina");
   const other=vanik?"Арина":"Ваник";
-  const title=place?other+(place==="home"?" дома":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
+  const title=place?other+(place==="home"?" дома":place==="city"?" в Ереване":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
   useEffect(()=>{if(role)dialog.current?.close()},[role]);
   return <>
     <button className="visit-button" onClick={()=>dialog.current.showModal()}>
@@ -134,7 +139,7 @@ export function VisitButton({visit}){
             aria-pressed={choice===name} onClick={()=>choose(name)}>
             {name==="arina"?"Арина и кот":"Ваник и пёс"}</button>)}</div>
           <label>Личный код<input name="code" type="password" autoComplete="off" required maxLength={128}/></label>
-          <p>Вы увидите друг друга и ваших питомцев в доме и в саду.</p>
+          <p>Вы увидите друг друга и ваших питомцев в доме, в саду и на улицах Еревана.</p>
           <div role="status">{status}</div>
           <button className="primary" disabled={status==="Соединяем…"}>Войти во встречу</button>
         </form>}

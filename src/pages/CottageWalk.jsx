@@ -177,7 +177,7 @@ function Frost({close}){
   </section>;
 }
 
-export default function CottageWalk({visit,ready,onReady,still,exit,garden,openCard,card}){
+export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive,openCard,card}){
   const {vanik,night,lamps,light}=visit;
   const c=useRef({x:vanik?-.85:0,z:2,yaw:0,facing:0,pitch:0,stick:{x:0,y:0},keys:new Set(),path:[],
     phase:0,catPhase:0,speed:0,catSpeed:0,curl:0,jump:0,seat:0,now:0,awakeUntil:0,petUntil:0,
@@ -278,6 +278,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,openC
       {mode==="menu"&&<div className="cottage-menu">
         <h2>Куда пойти?</h2>
         {Object.entries(stops).map(([key,[title]])=><button key={key} onClick={()=>go(key)}>{title}</button>)}
+        <button onClick={drive}>Поездка по Еревану</button>
         <button onClick={close}>Закрыть</button>
       </div>}
       {resting&&<div className="quiet">

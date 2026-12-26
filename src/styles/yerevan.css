@@ -1,0 +1,80 @@
+.drive {position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;--sand:#ffda9f;--glass:#17182cde;--top:max(14px,env(safe-area-inset-top));--base:max(17px,env(safe-area-inset-bottom))}
+.drive-scene {position:absolute;inset:0}
+.drive button {background:var(--glass);font:500 14px/1.25 system-ui;color:#fff4e3;min-height:43px;touch-action:none}
+.drive button:disabled {opacity:.6}
+.drive button.primary {background:linear-gradient(115deg,#fff0cd,#f5bd7c);color:#432531;font-weight:650}
+.drive-top {position:absolute;top:var(--top);left:3%;right:3%;display:flex;justify-content:space-between;align-items:center;gap:7px;z-index:3}
+.drive-top .visit-button {color:var(--sand);font-size:13px}
+.drive.garage:after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#110f23e8,#11112a85 32%,transparent 69%),linear-gradient(0deg,#0b0c1f70,transparent 35%)}
+.garage-card {position:absolute;top:51%;transform:translateY(-50%);left:6%;z-index:1;text-align:left;width:min(39%,440px)}
+.route-tag {font:600 11px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--sand)}
+.garage-card h1 {font:normal clamp(44px,5.7vw,82px)/1.04 Georgia,serif;max-width:none;margin:12px 0 28px}
+.garage-select {display:flex;gap:6px}
+.drive .garage-select button {border-radius:14px;background:#191c30b8;padding:12px 9px}
+.drive .garage-select button[aria-pressed=true] {background:#583a3caa;border-color:#f9cf98;color:var(--sand)}
+.garage-select i {display:block;border:1px solid #fff7;margin:0 auto 8px;width:34px;height:9px;border-radius:8px}
+.drive .time-choice {background:none;border:none;margin:9px 0;display:block;text-align:left;padding:0 5px}
+.drive .depart {width:min(96%,325px);font-size:17px;min-height:52px}
+.garage-card p {font-size:13px;color:#e1d4c8;margin:12px 0 3px}
+.drive a {color:#ece1cf;font:11px system-ui;text-shadow:0 1px 4px #14132d}
+.drive-route,.drive-map,.speed,.ride-prompt,.road-note {position:absolute;background:var(--glass);border:1px solid #f7dbb94d;box-shadow:0 5px 22px #0b0b1a30}
+.drive-route,.speed,.ride-prompt,.road-note {left:50%;transform:translateX(-50%);padding:9px 17px;border-radius:19px;font-size:13px;max-width:80%}
+.drive-route {top:calc(var(--top) + 52px);pointer-events:none}
+.drive-route strong {color:var(--sand);font-size:17px;font-family:Georgia,serif}
+.drive-map {left:3%;top:calc(var(--top) + 57px);border-radius:50%;width:128px;height:128px}
+.drive-map canvas {width:100%;height:100%;border-radius:50%}
+.drive-map a {background:#100e21ad;border-radius:8px;padding:3px;white-space:nowrap}
+.drive-tools {position:absolute;right:3%;top:calc(var(--top) + 60px);display:grid;gap:7px}
+.speed {bottom:var(--base);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.speed b {font:26px/1 system-ui}
+.speed em {display:block;color:var(--sand);font:12px system-ui}
+.steer,.pedals {position:absolute;bottom:var(--base);display:flex;gap:9px;align-items:flex-end}
+.steer {left:3%}.pedals {right:3%}
+.drive button.pedal {width:clamp(64px,8vw,86px);height:71px;padding:0;border-radius:23px;font-size:15px;-webkit-touch-callout:none}
+.drive .steer button {font:38px/1 Georgia}
+.drive button.gas {background:#326858ed;height:88px}
+.drive button.brake {background:#763c4dee}
+.drive button.held {background:#e5b477;color:#32182a;transform:scale(.96)}
+.ride-prompt,.road-note {bottom:calc(var(--base) + 102px);width:max-content;max-width:91%}
+.ride-prompt button {margin:2px 4px}.road-note {pointer-events:none}
+.road-menu {display:none}
+.road-menu[open] {display:block}
+@media(max-width:800px) and (orientation:portrait){
+  .drive.garage:after {background:linear-gradient(#100f23de,transparent 40%,transparent 53%,#100f23f5 79%)}
+  .garage-card {inset:calc(var(--top) + 68px) 0 calc(var(--base) + 4px);transform:none;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+  .garage-card h1 {margin:6px 0 auto;font-size:clamp(32px,5.6vh,52px)}
+  .garage-card a,.garage-card button {pointer-events:auto}
+  .drive .time-choice {margin:3px 0}
+  .route-tag {font-size:10px}
+  .drive .depart {min-height:45px}
+  .garage-card p {margin:6px 0}
+  .garage-card .garage-select button {padding:8px 11px;font-size:13px}
+  .drive-route {width:92%;top:calc(var(--top) + 51px);font-size:12px}
+  .drive-map,.drive-tools {top:calc(var(--top) + 121px)}
+  .drive-map {width:85px;height:85px}
+  .drive-tools button,.drive-top button,.drive-top .visit-button {padding:0 9px;font-size:12px}
+  .drive button.pedal {width:clamp(48px,15vw,68px);font-size:12px;height:64px}
+  .drive .steer button {font-size:32px}
+  .drive .gas.pedal {height:76px}
+  .steer,.pedals {gap:4px}
+  .speed {padding:8px 6px;width:22%}
+  .speed b {font-size:20px}
+  .speed em {font-size:10px}
+}
+@media(max-height:540px){
+  .drive .drive-top {top:6px}
+  .drive .drive-top button,.drive-tools button {min-height:36px;font-size:12px}
+  .garage-card {left:3%;top:55%;width:49%}
+  .garage-card h1 {font-size:37px;margin:4px 0 10px}
+  .garage-card p {display:none}
+  .drive .garage-select button {padding:6px 8px;font-size:12px}
+  .drive .time-choice {margin:3px 0;min-height:32px}
+  .drive .depart {display:block;min-height:40px;width:266px}
+  .drive-route {top:6px;max-width:36%;font-size:11px;padding:4px 9px}
+  .drive-map {width:87px;height:87px;top:58px}
+  .drive-tools {top:52px}
+  .drive button.pedal {height:58px}
+  .ride-prompt {bottom:calc(var(--base) + 70px)}
+}
+
+
