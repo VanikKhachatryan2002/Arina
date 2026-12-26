@@ -1,32 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cars,spawn,step,nearest,destination,stops,traffic,trafficCount,roads} from "../src/pages/yerevan-road.mjs";
+import {cars,spawn,step,nearest,destination,stops,length,sample,canWalk,traffic,trafficCount,roads} from "../src/pages/yerevan-road.mjs";
 
-test("street network contains the Kanaker approach, square loop and connected side roads",()=>{
-  assert.equal(stops.length,7);
+test("central map includes Abovyan Street, Republic Square and nearby side streets",()=>{
+  assert.deepEqual(stops.map(s=>s.name),["Улица Абовяна","Площадь Республики"]);
   assert.ok(roads.some(r=>!r.main));
-  assert.ok(destination>5700&&destination<6100);
-  assert.ok(roads.every(s=>Number.isFinite(s.yaw)&&s.len>0));
+  assert.ok(roads.every(s=>Number.isFinite(s.yaw)&&s.len>0&&Math.hypot(s.x,s.z)<710));
+  assert.ok(destination>390&&destination<420);
+  assert.deepEqual(sample(length),sample(destination));
+  const a=spawn(false),b=spawn(true);
+  assert.ok(a.d>destination&&b.d<length&&Math.hypot(a.x-b.x,a.z-b.z)>6);
+  for(const {x,z} of [a,b]){
+    for(let i=0;i<=80;i++)assert.ok(canWalk(x*(1-i/100),z*(1-i/100)));
+  }
+  assert.equal(canWalk(0,0),false);
+  assert.equal(canWalk(8,0),false);
+  assert.equal(canWalk(1000,1000),false);
 });
 
 for(const [model,spec] of cars.entries()){
-  test(spec.title+" can reach Republic Square using turn assist",()=>{
-    const car={...spawn(),model};
+  test(spec.title+" drives from Abovyan around the square twice with traffic",()=>{
+    const car={...spawn(false,9),model};
     const input={gas:true,left:false,right:false,assist:true};
-    let at=0;
-    for(let i=0;i<60*400&&at<destination;i++){
-      step(car,input,1/60);
-      if(i%30===0){
-        const n=nearest(car.x,car.z,true);
-        at=n.d;
-        assert.ok(n.dist<n.s.width);
-      }
+    let at=0,laps=0;
+    for(let i=0;i<60*125&&laps<2;i++){
+      const obstacles=Array.from({length:trafficCount},(_,j)=>traffic(j,i/60));
+      step(car,input,1/60,obstacles);
+      if(i%15!==0)continue;
+      const n=nearest(car.x,car.z,true);
+      assert.ok(n.dist<n.s.width);
+      if(n.d<at-200)laps++;
+      at=n.d;
     }
-    assert.ok(at>=destination);
+    assert.equal(laps,2);
   });
 }
 test("braking, reverse, collision and traffic position",()=>{
-  const car={...spawn(),model:0};
+  const car={...spawn(false,9),model:0};
   const input={gas:true,left:false,right:false};
   const obstacle=spawn(false,15);
   for(let i=0;i<120;i++)step(car,input,1/60,[obstacle]);
@@ -39,6 +49,15 @@ test("braking, reverse, collision and traffic position",()=>{
   assert.equal(car.speed,0);
   for(let i=0;i<trafficCount;i++){
     const p=traffic(i,1828364);
-    assert.ok(nearest(p.x,p.z).dist<=(i>=48?6.71:5.16));
+    assert.ok(nearest(p.x,p.z).dist<=(i<5?7.41:4.71));
   }
+});
+
+test("a curb limits travel without forcing the nose back down the street",()=>{
+  const car={...sample(100,6.59),model:0,speed:8,steer:0};
+  car.yaw+=.72;
+  const heading=car.yaw;
+  step(car,{gas:true},1/60);
+  assert.equal(car.yaw,heading);
+  assert.ok(nearest(car.x,car.z,true).dist<=6.61);
 });

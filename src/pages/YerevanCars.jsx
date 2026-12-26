@@ -58,14 +58,18 @@ export function Car({model,driver,paint,detail=false}){
   useFrame((_,dt)=>{
     if(!driver)return;
     if(brake.current)brake.current.visible=driver.brake;
-    wheels.current.children.forEach(w=>{w.rotation.x-=driver.speed*dt/.34});
+    wheels.current.children.forEach(w=>{
+      w.rotation.order="YXZ";
+      w.rotation.x-=driver.speed*dt/.34;
+      if(w.position.z<0)w.rotation.y=-(driver.steer||0)*.47;
+    });
   });
   return <group scale={[suv?1.08:1,1,length/4.44]}>
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,.044,0]} scale={[1.16,2.54,1]}>
       <circleGeometry args={[1,28]}/><meshBasicMaterial transparent opacity={.52} depthWrite={false} color="#0d0811"/>
     </mesh>
-    <mesh geometry={body}><meshStandardMaterial color={color} roughness={.23} metalness={.28} side={T.DoubleSide}/></mesh>
-    <mesh geometry={glass}><meshStandardMaterial color="#3f526b" roughness={.23} metalness={.52} side={T.DoubleSide}/></mesh>
+    <mesh geometry={body}><meshStandardMaterial color={color} emissive={color} emissiveIntensity={.13} roughness={.23} metalness={.28} side={T.DoubleSide}/></mesh>
+    <mesh geometry={glass}><meshStandardMaterial color="#3f526b" emissive="#10172b" roughness={.23} metalness={.52} side={T.DoubleSide}/></mesh>
     <Part p={[0,h-.032,suv ? .59:coupe ? .1:.25]} s={[1.43,.095,suv?1.95:coupe ? .98:1.35]} color={color} round={detail ? .046:0}/>
     <Part p={[0,.29,2.17]} s={[1.72,.15,.118]} color={rubber}/>
     <Part p={[0,shellTop-.147,2.205]} s={[1.71,.15,.033]} color={rubber}/>

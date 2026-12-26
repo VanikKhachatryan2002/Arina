@@ -10,9 +10,10 @@ export const cars=[
 export const {clamp,lerp,damp}=MathUtils;
 export const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const route=[],roads=[],stops=[];
-const names=["1-я улица Канакера","Проспект Азатутян","Улица Сараланджи","Улица Теряна","Улица Московян","Улица Абовяна","Площадь Республики"];
-const turns=[0,5,61,120,143,150,182];
-const line=[...data.path,...data.loop.slice(2)];
+const square="Площадь Республики",abovyan="Улица Абовяна";
+// Join Abovyan to the north end of the square. Finish on the same node
+// so the assisted lane and circulating traffic can keep going.
+const line=[...data.path,...data.loop.slice(2),...data.loop.slice(1,3)];
 let distance=0;
 function segment(a,b,name,width,main){
   const [x,z]=a,dx=b[0]-x,dz=b[1]-z,len=Math.hypot(dx,dz);
@@ -21,16 +22,15 @@ function segment(a,b,name,width,main){
   roads.push(s);
   if(main){route.push(s);distance+=len}
 }
-// A rounded switchback keeps the two carriageways separate on the hillside.
 const curve=new CatmullRomCurve3(line.map(([x,z])=>new Vector3(x,0,z)));
 let prev=line[0];
 for(let i=0;i<line.length-1;i++){
-  const turn=turns.indexOf(i);
-  if(turn>=0)stops.push({at:distance,name:names[turn]});
+  const onSquare=i>=data.path.length;
+  if(!i||i===data.path.length)stops.push({at:distance,name:onSquare?square:abovyan});
   const count=Math.max(2,Math.ceil(Math.hypot(line[i][0]-line[i+1][0],line[i][1]-line[i+1][1])/13));
   for(let k=1;k<=count;k++){
     const v=curve.getPoint((i+k/count)/(line.length-1)),p=[v.x,v.z];
-    segment(prev,p,stops.at(-1).name,i>=182?11:i>=85&&i<120?5:7.6,true);
+    segment(prev,p,stops.at(-1).name,onSquare?11:7.6,true);
     prev=p;
   }
 }
@@ -38,8 +38,9 @@ export const length=distance,destination=stops.at(-1).at;
 for(const [name,points] of data.streets){
   for(let i=1;i<points.length;i++)segment(points[i-1],points[i],name,5.6,false);
 }
+export const lap=length-destination;
 export function sample(d,offset=0){
-  d=clamp(d,0,length);
+  d=d>=length?destination+(d-destination)%lap:Math.max(0,d);
   let l=0,r=route.length-1;
   while(l<r){
     const m=(l+r)>>1;
@@ -48,40 +49,51 @@ export function sample(d,offset=0){
   const s=route[l],f=d-s.at;
   return {x:s.x+s.dx*f-s.dz*offset,z:s.z+s.dz*f+s.dx*offset,yaw:s.yaw,d};
 }
-export function nearest(x,z,main=false){
+export function nearest(x,z,main=false,allowWidth=false){
   let best=Infinity,hit;
   for(const s of main?route:roads){
     const a=x-s.x,b=z-s.z;
-    if(Math.abs(a)>s.len+best||Math.abs(b)>s.len+best)continue;
+    const width=allowWidth?s.width:0;
+    if(Math.abs(a)>s.len+best+width||Math.abs(b)>s.len+best+width)continue;
     const t=clamp(a*s.dx+b*s.dz,0,s.len);
     const dx=a-s.dx*t,dz=b-s.dz*t;
     const dist=Math.hypot(dx,dz);
-    if(dist>=best)continue;
-    best=dist;
+    if(dist-width>=best)continue;
+    best=dist-width;
     hit={s,d:s.at+t,dist,offset:-a*s.dz+b*s.dx,x:x-dx,z:z-dz};
   }
   return hit;
 }
-export function spawn(male,d=9){
+// The island inside the loop is open to pedestrians up to the tree base.
+export function canWalk(x,z){
+  const radius=Math.hypot(x,z);
+  if(radius<9.65)return false;
+  const n=nearest(x,z);
+  if(n.dist<n.s.width+2.1)return true;
+  if(radius>62)return false;
+  let inside=false;
+  for(let i=1;i<data.loop.length;i++){
+    const [a,b]=data.loop[i-1],[c,d]=data.loop[i];
+    if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))inside=!inside;
+  }
+  return inside;
+}
+export function spawn(male,d=destination+44){
   return {...sample(d+(male?8:0),2.55),speed:0,steer:0,brake:false};
 }
-export const trafficCount=52;
+export const trafficCount=8;
 export function traffic(i,time){
-  // Four cars circulate around the square, away from the assisted lane.
-  if(i>=48){
-    const lap=length-destination;
-    return sample(destination+((i-48)*lap/4+time*7)%lap,6.7);
-  }
-  const sign=i%2?1:-1;
-  const d=((i*destination/48+sign*time*(sign>0?11:9))%destination+destination)%destination;
-  const car=sample(d,sign*(d>3310&&d<3700?2.55:5.15));
-  car.yaw+=sign<0?Math.PI:0;
+  if(i<5)return sample(destination+i*lap/5+time*7,7.4);
+  // Oncoming traffic stays on Abovyan, clear of the square entrance.
+  const run=destination-32;
+  const car=sample(run-((time*9+(i-5)*run/3)%run),-4.7);
+  car.yaw+=Math.PI;
   return car;
 }
 export function step(c,input,dt,obstacles=[]){
   const spec=cars[c.model];
   const lane=nearest(c.x,c.z,true);
-  const turn=input.right-input.left;
+  const turn=Number(!!input.right)-Number(!!input.left);
   const rolling=c.speed>.15;
   const braking=input.brake&&rolling||input.gas&&c.speed<-.15;
   c.brake=!!(input.stop||input.brake);
@@ -97,18 +109,19 @@ export function step(c,input,dt,obstacles=[]){
     const cap=Math.max(5,spec.top/(1+curve*5));
     if(c.speed>cap)c.speed=Math.max(cap,c.speed-15*dt);
     steering=clamp(delta(c.yaw,Math.atan2(ahead.x-c.x,c.z-ahead.z))*3,-1,1);
-    if(lane.d>length-4)c.speed=0;
   }
-  c.steer=damp(c.steer,steering,10,dt);
+  // Gentle corrections at speed, full lock at city speeds.
+  if(!assist)steering/=1+Math.max(0,Math.abs(c.speed)-9)*.08;
+  c.steer=damp(c.steer,steering,steering?9:13,dt);
   c.yaw+=c.steer*clamp(c.speed*.24,-1.63,1.63)*dt;
   const x=c.x+Math.sin(c.yaw)*c.speed*dt,z=c.z-Math.cos(c.yaw)*c.speed*dt;
-  const n=nearest(x,z);
+  // At a junction use the full drivable area of both streets.
+  const n=nearest(x,z,false,true);
   if(n.dist>n.s.width-1){
     const f=(n.s.width-1)/n.dist;
     c.x=lerp(n.x,x,f);c.z=lerp(n.z,z,f);
     c.speed*=Math.exp(-5*dt);
-    const target=n.s.yaw+(Math.cos(n.s.yaw-c.yaw)<0?Math.PI:0);
-    c.yaw+=delta(c.yaw,target)*Math.min(1,dt*6);
+    // Leave the heading under player control when sliding along a curb.
     return;
   }
   for(const p of obstacles){

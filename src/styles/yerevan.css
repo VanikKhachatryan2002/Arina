@@ -61,6 +61,14 @@
   .speed b {font-size:20px}
   .speed em {font-size:10px}
 }
+@media(max-height:760px) and (orientation:portrait){
+  .garage-card {top:calc(var(--top) + 51px)}
+  .garage-card h1 {font-size:34px;margin-top:4px}
+  .garage-card p {display:none}
+  .drive .time-choice {min-height:34px}
+  .drive .depart {margin-bottom:6px}
+  .garage-card .garage-select button {padding:5px 9px}
+}
 @media(max-height:540px){
   .drive .drive-top {top:6px}
   .drive .drive-top button,.drive-tools button {min-height:36px;font-size:12px}

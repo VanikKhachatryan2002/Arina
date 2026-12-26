@@ -2,6 +2,7 @@ import React,{useMemo,useRef} from "react";
 import * as T from "three";
 import {useFrame} from "@react-three/fiber";
 import {roads,sample,nearest,destination,length,clamp} from "./yerevan-road.mjs";
+import {NewYear} from "./YerevanHoliday.jsx";
 import data from "./yerevan-map.json";
 
 const skyVertex=`
@@ -17,7 +18,7 @@ void main(){
   float az=atan(p.x,-p.z);
   float cloud=.008*sin(az*67.)+.005*cos(az*132.)+.002*sin(az*263.);
   vec3 top=mix(vec3(.018,.034,.102),vec3(.14,.47,.8),day);
-  vec3 horizon=mix(vec3(.185,.135,.28),vec3(.89,.901,.95),day);
+  vec3 horizon=mix(vec3(.18,.235,.42),vec3(.89,.901,.95),day);
   horizon=mix(horizon,vec3(1.,.56,.32),gold);
   top=mix(top,vec3(.193,.16,.4),gold);
   vec3 sky=mix(horizon,top,smoothstep(-.035,.48,p.y));
@@ -25,8 +26,9 @@ void main(){
   float glow=distance(p,sun);
   sky+=mix(vec3(.32,.45,.8),vec3(1.,.62,.34),max(day,gold))*(.45*exp(-5.*glow)+.25*exp(-20.*glow));
   sky=mix(sky,vec3(1.,.97,.79),1.-smoothstep(.037,.039,glow));
-  float stars=fract(sin(dot(floor(p.xy*390.),vec2(13.73,94.87)))*19717.);
-  sky+=step(.996,stars)*(1.-max(day,gold))*smoothstep(.06,.23,p.y);
+  vec2 cell=vec2(az,asin(clamp(p.y,-1.,1.)))*315.;
+  float stars=fract(sin(dot(floor(cell),vec2(13.73,94.87)))*19717.);
+  sky+=step(.995,stars)*(1.-smoothstep(.06,.48,length(fract(cell)-.5)))*(1.-max(day,gold))*smoothstep(.06,.23,p.y);
   float peak=max(.215-.33*abs(az-.62),.146-.43*abs(az-.29));
   float range=max(peak,.052+.021*sin(az*6.)+.012*cos(az*19.))+cloud;
   vec3 rock=mix(vec3(.068,.07,.15),vec3(.42,.45,.62),day)+gold*vec3(.18,.1,.13);
@@ -103,6 +105,27 @@ function texture(kind){
   return tex;
 }
 
+// Bake pools of golden light into a single local XZ map. This keeps
+// the lamp count independent of the number of lights in the renderer.
+function winterLights(bulbs){
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=1024;
+  const ctx=canvas.getContext("2d");
+  ctx.translate(512,512);ctx.globalCompositeOperation="lighter";
+  function pool(x,z,r,opacity){
+    const g=ctx.createRadialGradient(x,z,0,x,z,r);
+    g.addColorStop(0,"rgba(255,255,255,"+opacity+")");
+    g.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=g;ctx.fillRect(x-r,z-r,2*r,2*r);
+  }
+  pool(0,0,43,1);
+  for(const {x,z} of bulbs)pool(x,z,14,.34);
+  for(let d=12;d<length-11;d+=d<destination?29:24){
+    const p=sample(d);pool(p.x,p.z,13,.54);
+  }
+  const tex=new T.CanvasTexture(canvas);tex.flipY=false;
+  return tex;
+}
+
 // Batch facades, road surfaces and street furniture into neighbourhoods.
 // The camera only submits nearby neighbourhoods to WebGL.
 function city(){
@@ -140,7 +163,7 @@ function city(){
   }
   for(const s of roads){
     const w=s.width;
-    band(s,-w-2.75,w+2.75,.002,"#9f928a");
+    band(s,-w-2.75,w+2.75,.002,"#ced7e8");
     band(s,-w,w,s.main ? .013:.009,"white","road",s.main?0:-.91,s.len+(s.main?0:.91));
     if(s.main){
       for(const side of [-1,1]){
@@ -159,31 +182,19 @@ function city(){
       const [x,z]=points[i-1],[a,b]=points[i],w=Math.hypot(x-a,z-b);
       if(w<.8)continue;
       quad("wall",[x,0,z],[a,0,b],[a,h,b],[x,h,z],tint,Math.max(1,Math.round(w/3))/5,floors/4);
-      if(w>6)prop("roof",(x+a)/2,h,(z+b)/2,w+.4,.48,.65,"#d3af97",Math.atan2(z-b,a-x));
+      if(w>6)prop("roof",(x+a)/2,h,(z+b)/2,w+.4,.48,.65,"#e2dfdb",Math.atan2(z-b,a-x));
     }
   }
   for(const [levels,p] of data.blocks){
     if(p.some(([x,z])=>nearest(x,z,true).dist<8))continue;
     block(p,clamp(levels||Math.floor(3+rand()*5),2,11));
   }
-  for(let d=0;d<destination-460;d+=29){
-    const a=sample(d);
-    if(d>2385&&d<3680)continue;
-    for(const side of [-1,1]){
-      if(rand()<.12)continue;
-      const h=side*(14+rand()*4);
-      const p=(f,k)=>[a.x+Math.sin(a.yaw)*f+Math.cos(a.yaw)*k,a.z-Math.cos(a.yaw)*f+Math.sin(a.yaw)*k];
-      const pts=[p(-12,h),p(12,h),p(12,h+14*side),p(-12,h+14*side),p(-12,h)];
-      if(pts.some(([x,z])=>nearest(x,z,true).dist<10))continue;
-      block(pts,Math.floor(2+rand()*(d<2070?8:5)));
-    }
-  }
   for(let d=0;d<destination;d+=12){
     const {s}=nearest(sample(d).x,sample(d).z,true);
     for(const side of [-1,1]){
       const {x,z,yaw}=sample(d,(s.width+1.45)*side);
       if(nearest(x,z).dist<s.width+.35)continue;
-      if(side>0&&[43,2020,3815,4750,destination-185].some(at=>d>at-25&&d<at+5))continue;
+      if(side>0&&[43,destination-185].some(at=>d>at-25&&d<at+5))continue;
       if(d%36===0){
         prop("pole",x,3.4,z,.14,6.8,.14,"#34333e");
         prop("roof",x-Math.cos(yaw)*side,6.75,z-Math.sin(yaw)*side,2.27,.11,.13,"#434252",-yaw);
@@ -192,7 +203,7 @@ function city(){
         const y=3.5+rand()*2;
         prop("pole",x,y/2,z,.31,y,.31,"#604039");
         prop("shade",x,.025,z,3,.01,3,"#45343e");
-        const tint=["#94a658","#548363","#c39445","#88a06b","#d5723e"][Math.floor(rand()*5)];
+        const tint=["#719693","#507f7e","#9eaebb","#668e86","#bccedb"][Math.floor(rand()*5)];
         const height=4.7+rand()*2;
         for(let j=0;j<2;j++)prop("leaves",x,y+height*.18,z,5+rand()*2,height,1,tint,j*Math.PI/2-yaw+.28);
       }
@@ -284,8 +295,8 @@ function Square(){
         <mesh position={[0,.5,0]}><cylinderGeometry args={[.064,.24,1,7]}/><meshBasicMaterial transparent opacity={.84} color={["#84e6ff","#ffe7be","#ffa0c4"][i%3]}/></mesh>
       </group>)}</group>
     </group>
-    <mesh position={[0,.05,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[24,48]}/><meshStandardMaterial color="#c0896e"/></mesh>
-    {[6,13,22].map(r=><mesh key={r} position={[0,.06,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[r-1,r,48]}/><meshBasicMaterial color="#f6d596"/></mesh>)}
+    <mesh position={[0,.05,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[13,64]}/><meshStandardMaterial color="#debda7"/></mesh>
+    {[10,12.5].map(r=><mesh key={r} position={[0,.06,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[r-.24,r,64]}/><meshBasicMaterial color="#f6d596"/></mesh>)}
   </group>;
 }
 
@@ -334,27 +345,41 @@ function LampGlow({rows}){
   </sprite>)}</group>;
 }
 
-export function City({phase,c}){
+export function City({phase,c,still}){
   const {sections,props}=useMemo(city,[]);
   const sky=useRef(),hemi=useRef(),sun=useRef(),square=useRef();
-  const uniforms=useMemo(()=>({day:{value:0},gold:{value:1}}),[]);
+  const uniforms=useMemo(()=>({day:{value:0},gold:{value:0}}),[]);
   const materials=useMemo(()=>{
     const build=map=>new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map});
     const wall=build(texture("wall")),road=build(texture("road")),flat=build(null);
     wall.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
       outgoingLight+=vec3(1.,.56,.19)*smoothstep(.62,.91,diffuseColor.g)*smoothstep(.76,.95,diffuseColor.r)*.78;
       #include <opaque_fragment>`)};
-    return {wall,road,flat};
-  },[]);
+    const pools=winterLights(props.bulb);
+    for(const m of [flat,road]){
+      m.onBeforeCompile=shader=>{
+        shader.uniforms.pools={value:pools};
+        shader.vertexShader="varying vec2 ground;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+          #include <begin_vertex>
+          ground=position.xz/1024.+.5;`);
+        shader.fragmentShader="varying vec2 ground;uniform sampler2D pools;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+          float light=texture2D(pools,ground).a;
+          outgoingLight+=light*vec3(.19,.085,.027)*(.36+diffuseColor.r);
+          #include <opaque_fragment>`);
+      };
+    }
+    return {wall,road,flat,pools};
+  },[props]);
   React.useEffect(()=>()=>{for(const m of Object.values(materials)){m.map?.dispose();m.dispose()}},[materials]);
-  const dayHaze=useMemo(()=>[new T.Color("#38334e"),new T.Color("#d6dce4"),new T.Color("#edaa8e")],[]);
+  const dayHaze=useMemo(()=>[new T.Color("#282f53"),new T.Color("#d6dce4"),new T.Color("#edaa8e")],[]);
   useFrame(({camera,scene})=>{
     const f=phase.current,day=clamp(f,0,1),gold=1-Math.abs(f);
-    uniforms.day.value=day;uniforms.gold.value=gold;
+    sky.current.material.uniforms.day.value=day;
+    sky.current.material.uniforms.gold.value=gold;
     sky.current.position.copy(camera.position);
     scene.fog.color.copy(dayHaze[0]).lerp(dayHaze[1],day).lerp(dayHaze[2],gold);
-    hemi.current.intensity=1.09+day*1.06+gold*.58;
-    sun.current.intensity=.27+day*1.96+gold*1.43;
+    hemi.current.intensity=1.42+day*.73+gold*.58;
+    sun.current.intensity=.54+day*1.69+gold*1.43;
     square.current.visible=Math.hypot(c.x,c.z)<510;
   });
   return <>
@@ -363,16 +388,14 @@ export function City({phase,c}){
       <sphereGeometry args={[465,48,32]}/>
       <shaderMaterial side={T.BackSide} depthWrite={false} uniforms={uniforms} vertexShader={skyVertex} fragmentShader={skyFragment}/>
     </mesh>
-    <hemisphereLight ref={hemi} args={["#ffe8ea","#af8894",1.6]}/>
+    <hemisphereLight ref={hemi} args={["#f0edff","#9d98c4",1.6]}/>
     <directionalLight ref={sun} position={[40,38,-65]} color="#ffdeb3"/>
-    <mesh position={[-700,-.028,1700]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[4700,6200]}/><meshLambertMaterial color="#655f61"/></mesh>
+    <mesh position={[0,-.028,0]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[2600,2600]}/><meshLambertMaterial color="#9ca5bd"/></mesh>
     {sections.map(({g,kind},i)=><mesh key={i} geometry={g} material={materials[kind]}/>)}
     {Object.entries(props).map(([shape,rows])=>rows.length?<Instances key={shape} rows={rows} shape={shape}/>:null)}
     <LampGlow rows={props.bulb}/>
-    <Sign at={43} caption="Пр. Азатутян" armenian="Ազատության պող."/>
-    <Sign at={2020} caption="Центр" armenian="Կենտրոն"/>
-    <Sign at={3815} caption="Ул. Теряна" armenian="Տերյան փող."/>
-    <Sign at={4750} caption="Ул. Абовяна" armenian="Աբովյան փող."/>
+    <NewYear phase={phase} still={still}/>
+    <Sign at={43} caption="Ул. Абовяна" armenian="Աբովյան փող."/>
     <Sign at={destination-185} caption="Площадь Республики" armenian="Հանրապետության հր."/>
     <group ref={square}><Square/></group>
   </>;

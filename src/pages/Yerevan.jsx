@@ -5,7 +5,7 @@ import {City} from "./YerevanCity.jsx";
 import {Car} from "./YerevanCars.jsx";
 import {Walker} from "./GardenCharacters.jsx";
 import {VisitButton} from "./SharedVisit.jsx";
-import {cars,spawn,traffic,trafficCount,sample,nearest,roads,stops,destination,step,delta,damp,clamp} from "./yerevan-road.mjs";
+import {cars,spawn,traffic,trafficCount,sample,nearest,roads,step,delta,damp,canWalk} from "./yerevan-road.mjs";
 import "../styles/yerevan.css";
 
 const lightNames=["Смена дня и ночи","Золотой закат","Ночной Ереван","Ясный день"];
@@ -14,8 +14,8 @@ const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left
 const clock=()=>Date.now()/1000;
 function newCar(vanik){
   const car=spawn(vanik);
-  return {...car,model:vanik?1:0,keys:{},assist:true,light:0,foot:false,person:{...car},
-    walker:{speed:0,phase:0},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:0}};
+  return {...car,model:vanik?1:0,keys:{},assist:true,light:2,foot:false,person:{...car},
+    walker:{speed:0,phase:0},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:-1}};
 }
 function motor(){
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -41,6 +41,12 @@ function plot(canvas,car,peer){
     }
     ctx.strokeStyle=main?"#f5bd70":"#727286";ctx.lineWidth=main?10:6;ctx.stroke();
   }
+  ctx.fillStyle="#ffe29a";ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5,r=i%2?6:14;
+    ctx.lineTo(-car.x+Math.sin(a)*r,-car.z-Math.cos(a)*r);
+  }
+  ctx.fill();
   if(peer){
     ctx.fillStyle="#ff7296";ctx.beginPath();ctx.arc(peer.x-car.x,peer.z-car.z,10,0,7);ctx.fill();
   }
@@ -72,8 +78,7 @@ function walk(c,dt){
   p.yaw+=((+!!k.right)-(+!!k.left))*dt*2.2;
   const speed=((+!!k.gas)-(+!!k.brake))*2.9;
   const x=p.x+Math.sin(p.yaw)*dt*speed,z=p.z-Math.cos(p.yaw)*dt*speed;
-  const n=nearest(x,z);
-  if(n.dist<n.s.width+2.1&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
+  if(canWalk(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
   c.walker.speed=Math.min(1,Math.abs(speed));c.walker.phase+=dt*speed*4.4;
 }
 function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
@@ -93,7 +98,7 @@ function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,
     for(let i=0;i<trafficCount;i++){
       const v=traffic(i,time);
       const dist=Math.hypot(target.x-v.x,target.z-v.z);
-      if(dist<206)rivals.push({...v,dist,id:i});
+      if(dist<206&&(!garage||dist>22))rivals.push({...v,dist,id:i});
     }
     rivals.sort((a,b)=>a.dist-b.dist);
     // Keep each visible traffic car's paint and silhouette stable.
@@ -144,32 +149,45 @@ function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,
     c.look=snap?target.yaw:c.look+delta(c.look,target.yaw)*(1-Math.exp(-dt*8));
     const narrow=camera.aspect<.85;
     const t=timer.elapsedTime;
-    const angle=c.look+(garage?-.69+(still?0:.13*Math.cos(t*.45)):c.orbit||0);
+    const toTree=Math.atan2(-target.x,target.z);
+    const angle=garage?toTree-(narrow?0:.12)+(still||narrow?0:.065*Math.cos(t*.45)):c.look+(c.orbit||0);
     const inset=view===2&&!garage&&!player.foot;
-    const radius=garage?(narrow?11.7:6.65):player.foot?4.2:inset?-1.88:view===1?11.8:7.65;
-    const h=garage?2.05:player.foot?2.13:inset?1.26:view===1?6.2:3.18;
+    const radius=garage?(narrow?Math.max(13,6.1/camera.aspect):7.3):player.foot?5.3:inset?-1.88:view===1?11.8:7.65;
+    const h=garage?1.52:player.foot?2.13:inset?1.26:view===1?6.2:3.18;
     cam.current.set(target.x-Math.sin(angle)*radius,h,target.z+Math.cos(angle)*radius);
     const ahead=garage?0:player.foot?1.4:inset?10:5.3;
-    focus.current.set(target.x+Math.sin(angle)*ahead,garage?(narrow ? .77:1.05):inset?1.26:1.05,target.z-Math.cos(angle)*ahead);
+    const focusHeight=garage?(narrow?h+radius*.093:2.65):player.foot?1.8:inset?1.26:1.05;
+    focus.current.set(target.x+Math.sin(angle)*ahead,focusHeight,target.z-Math.cos(angle)*ahead);
     camera.position.copy(cam.current);
-    if(garage&&!narrow)focus.current.addScaledVector(new T.Vector3(Math.cos(angle),0,Math.sin(angle)),-1.65);
+    if(garage&&!narrow){
+      focus.current.x-=1.85*Math.cos(angle);
+      focus.current.z-=1.85*Math.sin(angle);
+    }
+    if(player.foot){
+      // The parked SUV can otherwise fill the screen when leaving the car.
+      const dx=c.x-target.x,dz=c.z-target.z;
+      const behind=dz*Math.cos(angle)-dx*Math.sin(angle);
+      const lateral=dx*Math.cos(angle)+dz*Math.sin(angle);
+      if(body.current&&behind>0&&behind<radius+2.5&&Math.abs(lateral)<2.3)body.current.visible=false;
+      focus.current.y+=Math.max(-1.5,Math.min(10,c.tilt||0));
+    }
     camera.lookAt(focus.current);
     if(!garage&&time-(c.refresh||0)>.12){
       c.refresh=time;
       plot(map.current,target,same&&!aboard?peer:null);
       const lane=nearest(target.x,target.z,true);
-      const road=nearest(target.x,target.z);
-      const remaining=lane.dist>15?Math.hypot(target.x,target.z):destination-lane.d;
-      const turn=stops.find(s=>s.at>lane.d+3);
+      const road=lane.dist<lane.s.width?lane:nearest(target.x,target.z);
+      const distance=Math.round(Math.hypot(target.x,target.z));
+      const byTree=player.foot&&distance<15;
       status({speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
-        street:road.s.name,remaining:remaining<5?"Вы на площади":(remaining/1000).toFixed(2).replace(".",",")+" км",
-        hint:lane.dist>10?"Вне маршрута":turn&&turn.at-lane.d<210?"Далее · "+turn.name:"",
+        street:byTree?"У главной ёлки":road.s.name,
+        remaining:byTree?"С Новым годом!":"До ёлки · "+distance+" м",
         close:Math.hypot(c.x-c.person.x,c.z-c.person.z)<4,peerParked:same&&!peer.foot&&Math.abs(peer.speed)<.5});
       c.audio?.rev(player.speed);
     }
   });
   return <>
-    <City c={c.world} phase={c.sky}/>
+    <City c={c.world} phase={c.sky} still={still}/>
     <group ref={body}><Car model={c.model} driver={c} detail/></group>
     {guest>=0&&<group ref={guestCar}><Car model={guest%3} driver={peer} detail/></group>}
     {foot&&<group ref={person}><Suspense fallback={null}><Walker control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
@@ -178,17 +196,17 @@ function World({c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,
   </>;
 }
 
-function Pedal({c,code,children,label}){
+function Pedal({c,code,children,label,press}){
   function up(e){delete c.keys[code];e.currentTarget.classList.remove("held")}
   return <button aria-label={label} className={"pedal "+code} onPointerDown={e=>{
-    e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);c.keys[code]=true;e.currentTarget.classList.add("held");
+    e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);press(code);e.currentTarget.classList.add("held");
   }} onLostPointerCapture={up} onPointerUp={up} onPointerCancel={up}>{children}</button>;
 }
 
 export default function Yerevan({visit,still,exit}){
   const [c]=useState(()=>newCar(visit.vanik)),[peer]=useState(()=>newCar(!visit.vanik));
   const [garage,park]=useState(true),[view,change]=useState(0),[guest,setGuest]=useState(-1);
-  const [model,choose]=useState(c.model),[light,setLight]=useState(0),[sound,mute]=useState(false);
+  const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
   const [foot,onFoot]=useState(false),[assist,help]=useState(true),[hud,status]=useState({});
   const map=useRef(),options=useRef();
   const {ride,send}=visit;
@@ -196,7 +214,14 @@ export default function Yerevan({visit,still,exit}){
   const offer=ride?.type==="offer",invited=offer&&ride.driver!==visit.role;
   const hasPeer=visit.place==="city"&&visit.driving;
   const cycle=()=>setLight(c.light=(c.light+1)%4);
-  const reset=()=>{c.keys={};c.orbit=0};
+  const reset=()=>{c.keys={};c.orbit=0;c.tilt=0};
+  function press(code){
+    c.keys[code]=true;
+    if(!c.foot&&c.assist&&(code==="left"||code==="right")){
+      c.assist=false;
+      help(false);
+    }
+  }
   const relocate=d=>{
     reset();Object.assign(c,spawn(visit.vanik,d));c.foot=false;onFoot(false);c.look=c.yaw;
     options.current.close();
@@ -205,7 +230,8 @@ export default function Yerevan({visit,still,exit}){
     if(garage||aboard||offer||Math.abs(c.speed)>.55)return;
     if(!c.foot){
       c.speed=0;
-      Object.assign(c.person,{x:c.x-Math.cos(c.yaw)*1.72,z:c.z-Math.sin(c.yaw)*1.72,yaw:c.yaw});
+      const x=c.x-Math.cos(c.yaw)*1.72,z=c.z-Math.sin(c.yaw)*1.72;
+      Object.assign(c.person,{x,z,yaw:Math.hypot(x,z)<65?Math.atan2(-x,z):c.yaw});
     }else if(Math.hypot(c.person.x-c.x,c.person.z-c.z)>4)return;
     reset();onFoot(c.foot=!c.foot);change(0);
   }
@@ -217,7 +243,7 @@ export default function Yerevan({visit,still,exit}){
       if(!e.repeat&&e.code==="KeyC")change(i=>(i+1)%3);
       if(e.code==="KeyF"&&!e.repeat)getOut();
       if(!keyMap[e.code]||passenger)return;
-      e.preventDefault();c.keys[keyMap[e.code]]=true;
+      e.preventDefault();press(keyMap[e.code]);
     }
     const up=e=>delete c.keys[keyMap[e.code]];
     const blur=()=>{reset();c.speed=0};
@@ -227,11 +253,15 @@ export default function Yerevan({visit,still,exit}){
   useEffect(()=>{reset();c.speed=0},[passenger,garage]);
   useEffect(()=>{if(offer){reset();c.speed=0}},[offer]);
   useEffect(()=>()=>{c.audio?.close();if(visit.driving)send({type:"roadExit"})},[c,send,visit.driving]);
-  const controls=(code,label,symbol)=><Pedal {...{c,code,label}}>{symbol}</Pedal>;
+  const controls=(code,label,symbol)=><Pedal {...{c,code,label,press}}>{symbol}</Pedal>;
   return <section className={"drive"+(garage?" garage":"")} aria-label="Поездка по Еревану">
-    <div className="drive-scene" onPointerDown={e=>{c.drag=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
-      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))c.orbit=(e.clientX-c.drag)*.009}}
-      onLostPointerCapture={()=>{c.orbit=0}}>
+    <div className="drive-scene" onPointerDown={e=>{c.drag=e.clientX;c.dragY=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}}
+      onPointerMove={e=>{
+        if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
+        c.orbit=(e.clientX-c.drag)*.009;
+        c.tilt=(e.clientY-c.dragY)*.036;
+      }}
+      onLostPointerCapture={()=>{c.orbit=0;c.tilt=0}}>
       <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,1.4]} gl={{antialias:true}}>
         <World {...{c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>
       </Canvas>
@@ -242,7 +272,7 @@ export default function Yerevan({visit,still,exit}){
       {!garage&&<button onClick={()=>{reset();c.speed=0;options.current.showModal()}} aria-label="Настройки поездки">☰</button>}
     </div>
     {garage?<div className="garage-card">
-      <div className="route-tag">Канакер　 →　 Площадь Республики</div>
+      <div className="route-tag">✦　Новый год на площади Республики</div>
       <h1>Наш Ереван</h1>
       <div className="garage-select">
         {cars.map((car,i)=><button key={i} onClick={()=>choose(c.model=i)} aria-pressed={i===model}>
@@ -251,11 +281,11 @@ export default function Yerevan({visit,still,exit}){
       </div>
       <button className="time-choice" onClick={cycle}>{["◐","☀","☾","☼"][light]}　{lightNames[light]}　›</button>
       <button className="primary depart" onClick={()=>park(false)}>Поехали　→</button>
-      <p>Около 6 км · {Math.round(cars[model].top*3.6)} км/ч</p>
+      <p>Центр города · до {Math.round(cars[model].top*3.6)} км/ч</p>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Карта © OpenStreetMap contributors · ODbL</a>
     </div>:<>
       <div className="drive-route"><strong>{hud.street}</strong>
-        <div>{hud.remaining} {hud.hint?" · "+hud.hint:""}</div>
+        <div>{hud.remaining}</div>
       </div>
       <div className="drive-map"><canvas ref={map} width="260" height="260"/>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></div>
@@ -288,10 +318,10 @@ export default function Yerevan({visit,still,exit}){
         mute(!!c.audio);
       }}>Звук мотора · {sound?"вкл":"выкл"}</button>}
       {!ride&&<>
-        <button onClick={()=>relocate(9)}>В Канакер</button>
-        <button onClick={()=>relocate(destination+62)}>К площади</button>
-        <button onClick={()=>relocate(clamp(nearest(c.x,c.z,true).d,0,destination-20))}>На маршрут</button>
-        <button onClick={()=>{relocate(9);park(true)}}>Сменить машину</button>
+        <button onClick={()=>relocate(9)}>На улицу Абовяна</button>
+        <button onClick={()=>relocate()}>К ёлке</button>
+        <button onClick={()=>relocate(nearest(c.x,c.z,true).d)}>На маршрут</button>
+        <button onClick={()=>{relocate();park(true)}}>Сменить машину</button>
       </>}
       <button className="primary" onClick={()=>options.current.close()}>Продолжить</button>
     </dialog>
