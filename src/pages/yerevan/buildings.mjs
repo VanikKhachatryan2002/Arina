@@ -1,4 +1,5 @@
 import * as T from "three";
+import {galleryFront} from "../yerevan-places.mjs";
 import {District,seeded,canvasMap} from "./district.mjs";
 import {government,museum,masonry} from "./landmarks.mjs";
 import {facade} from "./facade.mjs";
@@ -18,6 +19,8 @@ const replacements=import.meta.glob("../../assets/yerevan/*.{glb,gltf}",{query:"
 export const key=([x,z])=>Math.round(x)+","+Math.round(z);
 function modelId(path){return Number(path.split("/").pop().split(".")[0])}
 export const detailed=new Set(center.buildings.map(b=>key(b.points[0])));
+// Tufenkian, OSM way 224539908 in the original map cache.
+detailed.add(key([-308,-116]));
 
 function bayFrame(city,x,z,yaw){
   const dx=Math.cos(yaw),dz=-Math.sin(yaw);
@@ -149,7 +152,7 @@ function frontage(city,w){
   mesh.position.y=h-.04;
   city.cell(...points[0]).group.add(mesh);
   if(id===31664493)government(city,bayFrame(city,-105.82,-16.15,.91));
-  if(id===31623413)museum(city,bayFrame(city,-106,95,2.405));
+  if(id===31623413)museum(city,bayFrame(city,galleryFront.x,galleryFront.z,galleryFront.yaw));
 }
 
 export function buildings(city){

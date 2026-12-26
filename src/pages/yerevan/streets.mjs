@@ -28,7 +28,7 @@ function distance(s,x,z){
   const t=clamp((x-s.x)*s.dx+(z-s.z)*s.dz,0,s.len);
   return Math.hypot(x-s.x-s.dx*t,z-s.z-s.dz*t);
 }
-function crossing(city,x,z,s,w){
+export function crossing(city,x,z,s,w){
   for(let i=-Math.floor((w-.65)/1.05);i<=Math.floor((w-.65)/1.05);i++){
     city.box(city.stone,x-i*1.05*s.dz,.03,z+i*1.05*s.dx,.52,.008,3.4,-s.yaw,"#dedacf",126);
   }
@@ -83,7 +83,7 @@ export function streets(city,profiles){
       }
     }
     city.quad(city.road,at(start,-2*w,roadHeight),at(end,-2*w,roadHeight),at(end,0,roadHeight),at(start,0,roadHeight),"#ffffff");
-    if(Math.hypot(s.x,s.z)>150&&!s.main)continue;
+    if(Math.hypot(s.x,s.z)>150&&!s.main&&Math.hypot(s.x+327,s.z+95)>93)continue;
     const nearby=roads.filter(r=>r!==s&&Math.abs(r.dx*s.dx+r.dz*s.dz)<.85&&distance(r,s.x,s.z)<s.len+21);
     const spans=Math.ceil(s.len/2);
     for(let i=0;i<spans;i++){

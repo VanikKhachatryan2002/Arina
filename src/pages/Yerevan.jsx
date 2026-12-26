@@ -1,6 +1,7 @@
 import React,{Suspense,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as T from "three";
+import {byMuseum,nearDoor,galleryPath,galleryFront,parking,outsideGallery,buzandStart,corner} from "./yerevan-places.mjs";
 import {presets} from "./yerevan/Center.jsx";
 import {City} from "./YerevanCity.jsx";
 import {Car} from "./YerevanCars.jsx";
@@ -48,6 +49,12 @@ function plot(canvas,car,peer){
     ctx.lineTo(-car.x+Math.sin(a)*r,-car.z-Math.cos(a)*r);
   }
   ctx.fill();
+  for(const [x,z,name] of [[-93,80,"М"],[...corner,"Б"]]){
+    ctx.save();ctx.translate(x-car.x,z-car.z);ctx.rotate(car.yaw);
+    ctx.fillStyle="#ffe0a5";ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#25182c";ctx.textAlign="center";ctx.font="bold 16px Arial";ctx.fillText(name,0,6);
+    ctx.restore();
+  }
   if(peer){
     ctx.fillStyle="#ff7296";ctx.beginPath();ctx.arc(peer.x-car.x,peer.z-car.z,10,0,7);ctx.fill();
   }
@@ -76,10 +83,21 @@ function remote(c,p,dt){
 }
 function walk(c,dt){
   const p=c.person,k=c.keys;
+  if(k.gas||k.brake||k.left||k.right||k.stop)c.guide=false;
+  if(c.guide){
+    if(nearDoor(p.x,p.z)){
+      c.guide=false;p.yaw=-galleryFront.yaw;
+    }else{
+      const goal=galleryPath(p.x,p.z);
+      const angle=Math.atan2(goal.x-p.x,p.z-goal.z);
+      p.yaw+=delta(p.yaw,angle)*(1-Math.exp(-9*dt));
+    }
+  }
   p.yaw+=((+!!k.right)-(+!!k.left))*dt*2.2;
-  const speed=((+!!k.gas)-(+!!k.brake))*2.9;
+  const speed=c.guide?3.85:((+!!k.gas)-(+!!k.brake))*2.9;
   const x=p.x+Math.sin(p.yaw)*dt*speed,z=p.z-Math.cos(p.yaw)*dt*speed;
   if(canWalk(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
+  else if(speed)c.guide=false;
   c.walker.speed=Math.min(1,Math.abs(speed));c.walker.phase+=dt*speed*4.4;
 }
 function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
@@ -122,6 +140,13 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
       // Rejoin in separate cars a short distance apart on the main route.
       const following=nearest(peer.x,peer.z,true);
       if(following.dist<9)Object.assign(c,sample(Math.max(1,following.d-8),2.6));
+      else{
+        const side=nearest(peer.x,peer.z);
+        const direction=Math.cos(side.s.yaw-peer.yaw)>0?1:-1;
+        const t=Math.max(0,Math.min(side.s.len,(peer.x-side.s.x)*side.s.dx+(peer.z-side.s.z)*side.s.dz-7*direction));
+        c.x=side.s.x+side.s.dx*t;c.z=side.s.z+side.s.dz*t;c.yaw=peer.yaw;
+      }
+      c.hash=null;
       c.speed=0;
     }
     if(!garage&&!passenger){
@@ -181,9 +206,11 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
       const road=lane.dist<lane.s.width?lane:nearest(target.x,target.z);
       const distance=Math.round(Math.hypot(target.x,target.z));
       const byTree=player.foot&&distance<15;
-      const display={speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
-        street:byTree?"У главной ёлки":road.s.name,
-        remaining:byTree?"С Новым годом!":"До ёлки · "+distance+" м",
+      const museum=byMuseum(target.x,target.z);
+      const doorway=player.foot&&nearDoor(target.x,target.z);
+      const display={museum,doorway,guided:!!c.guide,speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
+        street:Math.hypot(target.x-corner[0],target.z-corner[1])<50?"Анрапетутян × Бузанда":museum?"Музей истории и Национальная галерея":byTree?"У главной ёлки":road.s.name,
+        remaining:museum?(doorway?"У главного входа":"К арке музея — обойди фонтан сбоку"):byTree?"С Новым годом!":"До ёлки · "+distance+" м",
         close:Math.hypot(c.x-c.person.x,c.z-c.person.z)<4,peerParked:same&&!peer.foot&&Math.abs(peer.speed)<.5};
       if(Object.keys(display).some(name=>lastHud.current[name]!==display[name])){
         lastHud.current=display;
@@ -209,9 +236,19 @@ function Pedal({c,code,children,label,press}){
   }} onLostPointerCapture={up} onPointerUp={up} onPointerCancel={up}>{children}</button>;
 }
 
-export default function Yerevan({visit,still,exit}){
-  const [c]=useState(()=>newCar(visit.vanik)),[peer]=useState(()=>newCar(!visit.vanik));
-  const [garage,park]=useState(true),[view,change]=useState(0),[guest,setGuest]=useState(-1);
+export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
+  const boarding=visit.ride?.type==="aboard"&&visit.ride.driver!==visit.role;
+  const [c]=useState(()=>{
+    const car=newCar(visit.vanik);
+    if(returning&&!boarding)Object.assign(car,parking(visit.vanik),{foot:true,assist:false,person:outsideGallery(visit.vanik)});
+    return car;
+  });
+  const [peer]=useState(()=>{
+    const other=newCar(!visit.vanik);
+    if(boarding&&visit.peer.current?.place==="city")remote(other,visit.peer.current.pose,1);
+    return other;
+  });
+  const [garage,park]=useState(!boarding&&!returning),[view,change]=useState(0),[guest,setGuest]=useState(-1);
   const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
   const [quality,setQuality]=useState(()=>{
     try{
@@ -225,15 +262,16 @@ export default function Yerevan({visit,still,exit}){
     setQuality(next);
     try{localStorage.setItem("yerevan-quality",String(next))}catch{}
   }
-  const [foot,onFoot]=useState(false),[assist,help]=useState(true),[hud,status]=useState({});
+  const [foot,onFoot]=useState(c.foot),[assist,help]=useState(c.assist),[hud,status]=useState({});
   const map=useRef(),options=useRef();
   const {ride,send}=visit;
   const aboard=ride?.type==="aboard",passenger=aboard&&ride.driver!==visit.role;
   const offer=ride?.type==="offer",invited=offer&&ride.driver!==visit.role;
-  const hasPeer=visit.place==="city"&&visit.driving;
+  const hasPeer=visit.driving&&(visit.place==="city"||visit.crossScene&&["home","garden","museum"].includes(visit.place));
   const cycle=()=>setLight(c.light=(c.light+1)%4);
-  const reset=()=>{c.keys={};c.orbit=0;c.tilt=0};
+  const reset=()=>{c.keys={};c.guide=false;c.orbit=0;c.tilt=0};
   function press(code){
+    if(offer||passenger)return;
     c.keys[code]=true;
     if(!c.foot&&c.assist&&(code==="left"||code==="right")){
       c.assist=false;
@@ -241,9 +279,18 @@ export default function Yerevan({visit,still,exit}){
     }
   }
   const relocate=d=>{
-    reset();Object.assign(c,spawn(visit.vanik,d));c.foot=false;onFoot(false);c.look=c.yaw;
+    reset();Object.assign(c,spawn(visit.vanik,d));c.hash=null;c.foot=false;onFoot(false);c.look=c.yaw;
     options.current.close();
   };
+  function districtSpot(spot){
+    relocate();
+    Object.assign(c,spot(visit.vanik),{assist:false});
+    c.look=c.yaw;help(false);change(0);c.hash=null;
+  }
+  function enterMuseum(){
+    if(!c.foot||ride||!nearDoor(c.person.x,c.person.z))return;
+    reset();openMuseum?.();
+  }
   function getOut(){
     if(garage||aboard||offer||Math.abs(c.speed)>.55)return;
     if(!c.foot){
@@ -251,13 +298,18 @@ export default function Yerevan({visit,still,exit}){
       const x=c.x-Math.cos(c.yaw)*1.72,z=c.z-Math.sin(c.yaw)*1.72;
       Object.assign(c.person,{x,z,yaw:Math.hypot(x,z)<65?Math.atan2(-x,z):c.yaw});
     }else if(Math.hypot(c.person.x-c.x,c.person.z-c.z)>4)return;
+    if(!c.foot&&byMuseum(c.person.x,c.person.z)){
+      const goal=galleryPath(c.person.x,c.person.z);
+      c.person.yaw=Math.atan2(goal.x-c.person.x,c.person.z-goal.z);
+    }
     reset();onFoot(c.foot=!c.foot);change(0);
   }
   useEffect(()=>{
     function down(e){
       if(document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey)return;
       if(e.code==="Escape"){exit();return}
-      if(garage)return;
+      if(garage||offer)return;
+      if(e.code==="KeyE"&&!e.repeat){enterMuseum();return}
       if(!e.repeat&&e.code==="KeyC")change(i=>(i+1)%3);
       if(e.code==="KeyF"&&!e.repeat)getOut();
       if(!keyMap[e.code]||passenger)return;
@@ -307,8 +359,12 @@ export default function Yerevan({visit,still,exit}){
       </div>
       <div className="drive-map"><canvas ref={map} width="260" height="260"/>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></div>
+      {foot&&!ride&&hud.doorway&&openMuseum&&<button className="primary city-museum" onClick={enterMuseum}>Войти в музей · E</button>}
       <div className="drive-tools">
         {!foot&&<button aria-label="Сменить камеру" onClick={()=>change((view+1)%3)}>◉　{["Сзади","Сверху","Капот"][view]}</button>}
+        {!ride&&hud.museum&&foot&&!hud.doorway&&<button onClick={()=>{
+          c.keys={};c.guide=!c.guide;
+        }}>{hud.guided?"Остановиться":"Идти ко входу ↗"}</button>}
         {!ride&&<button onClick={getOut} disabled={hud.speed>1||foot&&!hud.close}>{foot?hud.close?"Сесть":"Подойди к авто":"Выйти"}</button>}
         {!ride&&hasPeer&&!foot&&<button disabled={hud.speed>1} onClick={()=>send({type:"offer"})}>Пригласить</button>}
       </div>
@@ -336,9 +392,11 @@ export default function Yerevan({visit,still,exit}){
         if(c.audio){c.audio.close();c.audio=null}else c.audio=motor();
         mute(!!c.audio);
       }}>Звук мотора · {sound?"вкл":"выкл"}</button>}
+      {!passenger&&!offer&&<button onClick={()=>districtSpot(parking)}>К Музею истории</button>}
       {!ride&&<>
         <button onClick={()=>relocate(9)}>На улицу Абовяна</button>
         <button onClick={()=>relocate()}>К ёлке</button>
+        <button onClick={()=>districtSpot(buzandStart)}>Анрапетутян × Бузанда</button>
         <button onClick={()=>relocate(nearest(c.x,c.z,true).d)}>На маршрут</button>
         <button onClick={()=>{relocate();park(true)}}>Сменить машину</button>
       </>}

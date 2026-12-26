@@ -1,4 +1,6 @@
 import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {VisitButton,RideInvite} from "./SharedVisit.jsx";
+import MuseumVisitors from "./MuseumVisitors.jsx";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
@@ -200,7 +202,7 @@ function Hall({ works, quality, reducedMotion }) {
   </>;
 }
 
-function Player({ running, setRunning, input, works, onNearby, destination, resetToken, onReady, onPassage, onGarden }) {
+function Player({ role, running, setRunning, input, works, onNearby, destination, resetToken, onReady, onPassage, onGarden }) {
   const { camera, gl } = useThree();
   const angles = useRef({ yaw: 0, pitch: 0 });
   const velocity = useRef(new THREE.Vector2());
@@ -212,13 +214,13 @@ function Player({ running, setRunning, input, works, onNearby, destination, rese
       camera.position.set(destination.x ?? 0, 1.65, destination.z);
       angles.current = { yaw: destination.yaw ?? (destination.side === -1 ? Math.PI / 2 : -Math.PI / 2), pitch: destination.pitch ?? 0.08 };
     } else {
-      camera.position.set(0, 1.65, 4.3);
+      camera.position.set(role ? (role==="vanik" ? -.88 : .88) : 0, 1.65, 4.3);
       angles.current = { yaw: 0, pitch: 0.025 };
     }
     velocity.current.set(0, 0);
     scratch.euler.set(angles.current.pitch, angles.current.yaw, 0);
     camera.quaternion.setFromEuler(scratch.euler);
-  }, [destination, resetToken, camera, scratch]);
+  }, [destination, resetToken, camera, scratch, role]);
   useEffect(() => {
     const element = gl.domElement;
     let dragging = false, lastX = 0, lastY = 0, lookPointer = null;
@@ -313,7 +315,7 @@ function TouchPad({ input }) {
   </div>;
 }
 
-export default function MuseumPage() {
+export default function MuseumPage({visit,back}={}) {
   const [archive, setArchive] = useState(null);
   const [room, setRoom] = useState(0);
   const [query, setQuery] = useState("");
@@ -374,6 +376,7 @@ export default function MuseumPage() {
   }, []);
   useEffect(() => {
     const keydown = e => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.code === "Escape") { pause(); setCollection(false); setStory(null); return; }
       if (!running || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
       if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) { e.preventDefault(); input.current.keys.add(e.code); }
@@ -407,14 +410,19 @@ export default function MuseumPage() {
       {works && <Canvas shadows={quality === "high"} dpr={[1, quality === "high" ? 1.6 : 1.1]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }} fallback={<div className="museum-failure">WebGL недоступен. <a href="new-album.html">Открыть альбом</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Интерактивная трёхмерная музейная галерея"); }}>
         <Suspense fallback={null}>
           <Hall works={works} quality={quality} reducedMotion={reducedMotion} />
-          <Player running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} onGarden={setInGarden} />
+          {visit&&<MuseumVisitors visit={visit} room={room} still={reducedMotion}/>}
+          <Player role={visit?.role} running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} onGarden={setInGarden} />
         </Suspense>
       </Canvas>}
     </SceneBoundary>
     <div className="museum-vignette" />
+    {visit&&<RideInvite visit={visit} pause={pause}/>}
+    {visit?.place==="museum"&&visit.peerHall!==null&&visit.peerHall!==room&&visit.peerHall<archive?.roomCount&&
+      <button className="museum-rejoin" onClick={()=>changeRoom(visit.peerHall)}>
+        {visit.vanik?"Арина":"Ваник"} · зал {visit.peerHall+1} →</button>}
     <header className="museum-header">
-      <a className="museum-brand" href="index.html" aria-label="На главную"><span className="museum-mark">ВА</span><span>ЛУННЫЙ ДВОРЕЦ<small>ВАНИК И АРИНА</small></span></a>
-      <nav aria-label="Галерея"><span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span><button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
+      <a className="museum-brand" href={back?"./birthday-2026.html":"index.html"} onClick={e=>{if(back){e.preventDefault();pause();back()}}} aria-label={back?"Вернуться на площадь":"На главную"}><span className="museum-mark">ВА</span><span>ЛУННЫЙ ДВОРЕЦ<small>ВАНИК И АРИНА</small></span></a>
+      <nav aria-label="Галерея">{visit?<VisitButton visit={visit} onOpen={pause}/>:<span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span>}<button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
     </header>
     {archive && <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>{inGarden ? "Розовый сад" : <>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</>}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
     {archive && <button className="museum-garden-link" onClick={visitGarden}>Розовый сад <span>↗</span></button>}
@@ -424,6 +432,7 @@ export default function MuseumPage() {
       <p>Под звёздным небом — наша история.<br />В конце пути тебя ждёт розовый сад.</p>
       {error ? <p role="alert">{error} <a href="new-album.html">Открыть альбом ↗</a></p> : <button className="museum-enter" onClick={enter} disabled={!ready}>{ready ? entered ? "Продолжить прогулку" : "Войти в галерею" : "Готовим галерею…"}<span>→</span></button>}
       <div className="museum-entry-help">{coarse ? "Джойстик слева — движение · Проводи вторым пальцем для обзора" : "W A S D — движение · Мышь — обзор · Esc — пауза"}</div>
+      {back&&<button className="museum-reset plaza-back" onClick={()=>{pause();back()}}>← Вернуться на площадь</button>}
       {entered && <button className="museum-reset" onClick={() => changeRoom(0)}>Вернуться ко входу ↺</button>}
     </section>}
     {running && <>

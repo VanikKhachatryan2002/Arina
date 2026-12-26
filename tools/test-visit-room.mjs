@@ -134,8 +134,6 @@ const roadFrame={type:"drive",pose:[-1650,3800,.65,0,1,0,0,0,0,0,1]};
 test("passenger invite requires both cars to stop and the other user to accept",t=>{
   const {a,v}=visitors(t);
   v.send(roadFrame);
-  v.send({type:"offer"});
-  assert.equal(v.messages.at(-1).type,"parkFirst");
   a.send({...roadFrame,extra:"private"});
   assert.deepEqual(v.messages.at(-1),{...roadFrame,place:"city"});
   v.send({type:"offer"});
@@ -162,4 +160,38 @@ test("invalid vehicle snapshots are ignored and walking invites cannot run in ca
   v.send({...roadFrame,pose:roadFrame.pose.with(3,7)});
   v.send({type:"board",id});
   assert.equal(v.messages.at(-1).type,"rideEnd");
+});
+
+test("home, garden and museum guests board only by accepting an active invitation",t=>{
+  for(const where of ["home","garden","museum"]){
+    const {a,v}=visitors(t);
+    const frame=where==="museum"?{type:"museum",pose:[1,2,-44,.2]}:{type:"pose",place:where,pose:Array(14).fill(0)};
+    a.send(frame);
+    v.send(roadFrame);
+    v.send({type:"offer"});
+    const offer=a.messages.at(-1);
+    assert.equal(offer.type,"offer");
+    v.send({type:"board",id:offer.id});
+    assert.equal(a.messages.at(-1),offer);
+    a.send({type:"board",id:offer.id});
+    assert.equal(a.messages.at(-1).type,"aboard");
+    assert.equal(a.messages.at(-2).place,"city");
+    a.send(frame);
+    assert.equal(v.messages.at(-1).type,"aboard");
+    a.send({type:"rideEnd",id:offer.id});
+    assert.equal(v.messages.at(-1).type,"rideEnd");
+  }
+});
+test("museum presence forwards only bounded room poses, clearing on exit",t=>{
+  const {a,v}=visitors(t);
+  const count=v.messages.length;
+  for(const pose of [[-1,0,0,0],[.5,1,0,0],[1,0,-99,0],[1,0,0,7],[1,0,0]]){
+    a.send({type:"museum",pose});
+  }
+  assert.equal(v.messages.length,count);
+  const pose=[0,1,-24,1.5];
+  a.send({type:"museum",pose,story:"hidden"});
+  assert.deepEqual(v.messages.at(-1),{type:"museum",place:"museum",pose});
+  a.send({type:"museumExit"});
+  assert.equal(v.messages.at(-1).type,"left");
 });

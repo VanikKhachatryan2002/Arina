@@ -89,3 +89,6 @@
 
 .drive .road-menu[open]{max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain}
 .drive .road-menu .quality{color:var(--gold,#ffd99a);border-color:#ddba8175}
+
+.drive .city-museum{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--base,16px) + 108px);z-index:3;white-space:nowrap;padding:10px 17px;box-shadow:0 4px 18px #0006}
+@media(max-height:530px){.drive .city-museum{bottom:calc(var(--base,16px) + 66px)}}

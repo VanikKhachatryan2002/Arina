@@ -8,6 +8,7 @@ import {buildings,loadModels} from "./buildings.mjs";
 import {asphalt,paving} from "./surfaces.mjs";
 import {roads} from "../yerevan-road.mjs";
 import {streets,roadProfile} from "./streets.mjs";
+import {buzand} from "./buzand.mjs";
 import {streetFurniture} from "./furniture.mjs";
 import center from "../yerevan-center.json";
 
@@ -29,6 +30,7 @@ function district(bulbs,bake){
   // Collect fixed street lamps before generating the ground light texture.
   const profiles=new Map(roads.map(s=>[s,roadProfile(s)]));
   streetFurniture(city,profiles);
+  buzand(city);
   city.pools=city.own(bake(city.lamps));
   city.occlusion=shadows(city);
   city.road=asphalt(city,city.pools);

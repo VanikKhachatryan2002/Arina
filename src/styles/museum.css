@@ -148,3 +148,23 @@ button:focus-visible,a:focus-visible{outline:2px solid #b59053;outline-offset:5p
 .museum-access-error{font-size:12px;line-height:1.6;color:#f3a7bd;text-align:left;margin:12px 0 0}
 @media(max-width:450px){.museum-access-card{padding:35px 24px 25px}}
 @media(max-height:500px){.museum-access{padding-top:36px;padding-bottom:20px}.museum-access-card{padding-top:25px}.museum-access h1{font-size:36px;margin:15px 0}.museum-access-seal{margin-bottom:15px}.museum-access-description{margin-bottom:15px}}
+
+/* Keep the visit controls accessible above the welcome, including on phones. */
+.museum-page .museum-header .visit-button{font-size:12px;padding:7px 12px;line-height:1.25;letter-spacing:0;max-width:235px}
+.museum-trip{position:fixed;inset:0;z-index:10;background:#0e1323}
+.museum-rejoin{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 96px);transform:translateX(-50%);border:1px solid #ffdb9688;color:#ffe3b3;background:#151122e8;border-radius:24px;padding:10px 16px;z-index:6}
+.museum-page .museum-reset.plaza-back{display:block;margin:12px auto 0;min-height:36px;color:#ffda9c}
+.museum-page .museum-header .visit-button,.museum-header .visit-dialog{pointer-events:auto}
+.museum-access .visit-dialog,.museum-page dialog.visit-dialog[open]{position:fixed;inset:0;width:min(90vw,380px);max-height:85dvh;
+  overflow:auto;margin:auto;padding:24px 15px;background:#221d30;color:#fff2df;border:1px solid #e6c59b80;border-radius:22px;text-align:center}
+.museum-page .visit-dialog button{margin:4px;padding:10px;background:#493247;border-radius:18px;color:#fff2d6;min-height:44px}
+.museum-page .visit-dialog h2{font:27px Georgia,serif}
+.museum-page .visit-dialog label{font:15px system-ui}
+@media(max-width:760px){
+ .museum-page .museum-header nav{gap:5px;display:flex;flex-wrap:wrap;justify-content:flex-end}
+ .museum-page .museum-header .visit-button{max-width:144px;font-size:11px}
+ .museum-page .museum-header nav>button{padding:7px 9px;min-height:40px}
+ .museum-page .museum-header nav>button span{display:none}
+ .museum-page .museum-private{display:none}
+ .museum-page .museum-rejoin{top:auto;bottom:calc(30px + env(safe-area-inset-bottom));font-size:12px}
+}

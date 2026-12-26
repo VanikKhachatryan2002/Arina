@@ -127,6 +127,7 @@ function streetDecor(){
     if(s.main||s.len<13)continue;
     for(let t=7;t<s.len-5;t+=39){
       const x=s.x+s.dx*t,z=s.z+s.dz*t;
+      if(Math.hypot(x+327,z+95)<25)continue;
       if(Math.hypot(x,z)>450||sites.some(([a,b])=>Math.hypot(x-a,z-b)<33))continue;
       if(!clear(x,z,s.yaw,6.4))continue;
       sites.push([x,z]);span(x,z,s.yaw,6.4,8);

@@ -1,4 +1,5 @@
 // Coordinates are metres, west +X, north +Z. See YEREVAN.md for attribution.
+import {plaza} from "./yerevan-places.mjs";
 import data from "./yerevan-map.json" with {type:"json"};
 import {CatmullRomCurve3,Vector3,MathUtils} from "three";
 
@@ -66,6 +67,12 @@ export function nearest(x,z,main=false,allowWidth=false){
 }
 // The island inside the loop is open to pedestrians up to the tree base.
 export function canWalk(x,z){
+  const {u,v}=plaza(x,z);
+  // The museum forecourt connects to the square around both ends of the basin.
+  if(v>=16&&v<108&&Math.abs(u)<38){
+    if(v<24||v>58||Math.abs(u)>31)return true;
+    return false;
+  }
   const radius=Math.hypot(x,z);
   if(radius<9.65)return false;
   const n=nearest(x,z);

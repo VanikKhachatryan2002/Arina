@@ -51,3 +51,11 @@ The initial samples used ten frames per view and the final samples used fifty af
 The supplied street, aerial and snow views informed the proportions of the Government House loggia, illuminated clock, entrance, arcades and the gallery pediment. The tower and portico take their orientation from square-facing edges in the local map. Window counts, clock hands, star placement, winter lighting and ornaments are artistic estimates. The ceremonial tree is retained at the game origin. The geometry, patterns, clock artwork, tricolour and light veil are generated locally. The photographs are used only for visual study.
 
 The benchmarking table above describes the first central district pass. Remeasure after landmark edits. The holiday variants add instanced ornaments and shared light batches. The tower and museum use the same local model replacement path as the other buildings.
+
+### Winter walk and shared museum
+
+Use the road menu to reach **Анрапетутян × Бузанда**. The curved Tufenkian frontage uses the cached building for OSM way 224539908. The column rhythm, stair dimensions, signs, parking and winter finishes are estimates based on the supplied street views. See `yerevan/tufenkian.mjs` for the building and `yerevan/buzand.mjs` for its street furniture.
+
+Select **К Музею истории**, stop, choose **Выйти** or F and follow **Идти ко входу** around the fountain. Manual movement cancels guidance. The central entrance opens the existing password gate with E or a tap. Both visitors sign in separately through the shared visit control. The museum synchronizes hall and avatar movement. Reading stays local. Pause to return to the square.
+
+Publish the visit Worker and the static site together. A stopped driver can invite the other connected visitor from the house, garden or unlocked museum. The invitation expires after 20 seconds. After a shared drive, choose **Ехать отдельно** to resume independent exploration.

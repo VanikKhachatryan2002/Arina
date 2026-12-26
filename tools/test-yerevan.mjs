@@ -2,6 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {cars,spawn,step,nearest,destination,stops,length,sample,canWalk,traffic,trafficCount,roads} from "../src/pages/yerevan-road.mjs";
 
+import {parking,byMuseum,outsideGallery,nearDoor,galleryPath,buzandStart} from "../src/pages/yerevan-places.mjs";
+
+test("both routes to the museum avoid the pool and finish on walkable ground",()=>{
+  for(const vanik of [false,true]){
+    for(const spot of [parking,buzandStart]){
+      const {x,z}=spot(vanik),road=nearest(x,z);
+      assert.ok(road.dist<road.s.width);
+    }
+    const stop=parking(vanik);
+    let x=stop.x-1.72*Math.cos(stop.yaw),z=stop.z-1.72*Math.sin(stop.yaw);
+    for(let steps=0;steps<1200&&!nearDoor(x,z);steps++){
+      assert.ok(byMuseum(x,z)&&canWalk(x,z));
+      const goal=galleryPath(x,z);
+      const scale=.12/Math.hypot(goal.x-x,goal.z-z);
+      x+=(goal.x-x)*scale;
+      z+=(goal.z-z)*scale;
+    }
+    assert.ok(nearDoor(x,z)&&canWalk(x,z));
+    const start=outsideGallery(vanik);
+    assert.ok(nearDoor(start.x,start.z)&&canWalk(start.x,start.z));
+  }
+});
+
 test("central map includes Abovyan Street, Republic Square and nearby side streets",()=>{
   assert.deepEqual(stops.map(s=>s.name),["Улица Абовяна","Площадь Республики"]);
   assert.ok(roads.some(r=>!r.main));

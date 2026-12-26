@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { MUSEUM_ACCESS_KEY, verifyMuseumPassword } from "./museum-access.mjs";
 
-export default function MuseumAccessGate({ children }) {
+export default function MuseumAccessGate({ children, back, prompt }) {
   const [unlocked, setUnlocked] = useState(() => {
     try { return sessionStorage.getItem(MUSEUM_ACCESS_KEY) === "1"; } catch { return false; }
   });
@@ -33,6 +33,7 @@ export default function MuseumAccessGate({ children }) {
 
   if (unlocked) return children;
   return <main className="museum-access">
+    {prompt}
     <form className="museum-access-card" onSubmit={submit} aria-labelledby="museum-access-title" aria-busy={checking}>
       <span className="museum-access-seal" aria-hidden="true">☾</span>
       <p className="museum-eyebrow">ТОЛЬКО ДЛЯ НАС ДВОИХ</p>
@@ -42,7 +43,7 @@ export default function MuseumAccessGate({ children }) {
       <input ref={input} id="museum-password" name="password" type="password" autoFocus autoComplete="current-password" autoCapitalize="none" spellCheck={false} required value={code} aria-invalid={Boolean(error)} aria-describedby={error ? "museum-password-error" : undefined} onChange={event => { setCode(event.target.value); setError(""); }} />
       {error && <p className="museum-access-error" id="museum-password-error" role="alert">{error}</p>}
       <button className="museum-access-submit" disabled={!code.trim() || checking}>{checking ? "Проверяем…" : "Открыть дворец"}<span aria-hidden="true">→</span></button>
-      <a href="index.html">← Вернуться на главную</a>
+      {back?<button type="button" onClick={back}>← Вернуться на площадь</button>:<a href="index.html">← Вернуться на главную</a>}
     </form>
   </main>;
 }

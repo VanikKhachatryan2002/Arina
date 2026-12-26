@@ -18,11 +18,12 @@ export function useVisit(active){
   const [emotes,enable]=useState(false),[pair,setPair]=useState(null);
   const [solo,setSolo]=useState({}),[notice,tell]=useState("");
   const [driving,setDriving]=useState(false),[ride,setRide]=useState(null);
+  const [crossScene,allowTravel]=useState(false),[peerHall,setPeerHall]=useState(null);
   const timers=useRef({});
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
-    setDriving(false);setRide(null);
+    setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
     setPair(null);setSolo({});tell("");enable(false);
   }
   function message(text){
@@ -70,7 +71,7 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
-        enable(!!msg.reactions);setDriving(!!msg.driving);
+        enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
@@ -90,10 +91,17 @@ export function useVisit(active){
         if(msg.reason==="expired")message("Время приглашения истекло.");
       }
       if(msg.type==="offer"||msg.type==="aboard")setRide(msg);
+      if(msg.type==="aboard"&&msg.driver===name){
+        peer.current=null;locate("city");setPeerHall(null);
+      }
       if(msg.type==="parkFirst")message("Для приглашения остановите обе машины.");
       if(msg.type==="rideEnd"||msg.type==="left")setRide(null);
-      if(msg.type==="drive"||msg.type==="pose"){peer.current=msg;locate(msg.place);}
-      if(msg.type==="left"){peer.current=null;locate(null);}
+      if(msg.type==="drive"||msg.type==="pose"||msg.type==="museum"){
+        const previous=peer.current;
+        peer.current=msg;locate(msg.place);
+        if(msg.place==="museum"&&(previous?.place!=="museum"||msg.pose[0]!==previous.pose[0]))setPeerHall(msg.pose[0]);
+      }
+      if(msg.type==="left"){peer.current=null;setPeerHall(null);locate(null);}
     };
     ws.onclose=e=>{
       clearTimeout(timeout);
@@ -109,18 +117,18 @@ export function useVisit(active){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+  return {peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
 }
 
-export function VisitButton({visit}){
+export function VisitButton({visit,onOpen}){
   const {role,vanik,place,join,leave,status}=visit;
   const dialog=useRef();
   const [choice,choose]=useState("arina");
   const other=vanik?"Арина":"Ваник";
-  const title=place?other+(place==="home"?" дома":place==="city"?" в Ереване":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
+  const title=place?other+(place==="home"?" дома":place==="city"?" в Ереване":place==="museum"?" в музее":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
   useEffect(()=>{if(role)dialog.current?.close()},[role]);
   return <>
-    <button className="visit-button" onClick={()=>dialog.current.showModal()}>
+    <button className="visit-button" onClick={()=>{onOpen?.();dialog.current.showModal()}}>
       {!role&&status.startsWith("Нет связи")?"Нет связи · Войти":role?(vanik?"Ваник · ":"Арина · "):"♧ "}{title}
     </button>
     <dialog ref={dialog} className="visit-dialog" aria-label="Прогулка вдвоём"
@@ -139,11 +147,34 @@ export function VisitButton({visit}){
             aria-pressed={choice===name} onClick={()=>choose(name)}>
             {name==="arina"?"Арина и кот":"Ваник и пёс"}</button>)}</div>
           <label>Личный код<input name="code" type="password" autoComplete="off" required maxLength={128}/></label>
-          <p>Вы увидите друг друга и ваших питомцев в доме, в саду и на улицах Еревана.</p>
+          <p>Вы увидите друг друга и ваших питомцев дома, в саду, в музее и на улицах Еревана.</p>
           <div role="status">{status}</div>
           <button className="primary" disabled={status==="Соединяем…"}>Войти во встречу</button>
         </form>}
       <button onClick={()=>{if(!role)leave();dialog.current.close()}}>Закрыть</button>
     </dialog>
   </>;
+}
+
+export function RideInvite({visit,pause}){
+  const dialog=useRef(null);
+  const {ride,role,send}=visit;
+  const id=ride?.type==="offer"&&role&&role!==ride.driver?ride.id:null;
+  useEffect(()=>{
+    if(id==null)return;
+    if(document.pointerLockElement)document.exitPointerLock?.();
+    pause?.();
+    const el=dialog.current;
+    el.showModal();
+    return ()=>el.close();
+  },[id,pause]);
+  if(id==null)return null;
+  const decline=()=>send({type:"rideEnd",id});
+  return <dialog className="trip-invite" ref={dialog} aria-labelledby="trip-title"
+    onCancel={e=>{e.preventDefault();decline()}}>
+    <h2 id="trip-title">{visit.vanik?"Арина":"Ваник"} зовёт тебя в Ереван</h2>
+    <p>Сесть в машину и поехать вместе?</p>
+    <button className="yes" onClick={()=>send({type:"board",id})}>Поехали вместе</button>
+    <button onClick={decline}>Остаться здесь</button>
+  </dialog>;
 }

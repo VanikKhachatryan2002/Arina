@@ -1,5 +1,5 @@
 import React, {lazy, Suspense, useEffect, useRef, useState} from "react";
-import {useVisit} from "../pages/SharedVisit.jsx";
+import {useVisit,RideInvite} from "../pages/SharedVisit.jsx";
 import {createRoot} from "react-dom/client";
 import { notifyBirthdayOpen } from "../pages/visit-notification.mjs";
 import "../styles/birthday-2026.css";
@@ -8,6 +8,7 @@ notifyBirthdayOpen().catch(error => console.warn("Не удалось отпра
 
 const WinterGift = lazy(()=>import("../pages/WinterGift.jsx"));
 const CottageWalk = lazy(()=>import("../pages/CottageWalk.jsx"));
+const MuseumTrip=lazy(()=>import("../pages/MuseumTrip.jsx"));
 const Yerevan = lazy(()=>import("../pages/Yerevan.jsx"));
 const GardenWalk = lazy(()=>import("../pages/GardenWalk.jsx"));
 const letter = `В этот день мне хочется пожелать тебе немного больше тепла, немного больше спокойствия и как можно больше добрых мгновений в жизни.
@@ -118,7 +119,14 @@ function Birthday(){
   const [inside,enter]=useState(false);
   const [walking,walk] = useState(false);
   const [city,drive]=useState(false);
-  const visit=useVisit(walking||inside||city);
+  const [gallery,showGallery]=useState(false),[backAtMuseum,returnToPlaza]=useState(false);
+  const visit=useVisit(walking||inside||city||gallery);
+  const boarding=visit.ride?.type==="aboard"&&visit.role!==visit.ride.driver;
+  useEffect(()=>{
+    if(boarding){
+      setCard(null);showGallery(false);returnToPlaza(false);drive(true);
+    }
+  },[boarding]);
   const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
   const [pet,setPet] = useState(false);
@@ -140,12 +148,16 @@ function Birthday(){
   function cottage(){go(1);enter(true);}
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
-  if(city)return <main className="winter journey">
+  if(gallery&&!boarding)return <Suspense fallback={<main className="winter journey"><div className="garden-loading">Открываем музей…</div></main>}>
+    <MuseumTrip visit={visit} back={()=>{showGallery(false);returnToPlaza(true)}}/>
+  </Suspense>;
+  if(city||boarding)return <main className="winter journey">
     <SafeScene key={visit.role||"solo"} backup={<div className="garden-loading" role="alert">
       Не удалось загрузить город.<button onClick={()=>drive(false)}>← Назад</button>
     </div>}>
       <Suspense fallback={<div className="garden-loading" role="status">Загружаем Ереван…</div>}>
-        <Yerevan visit={visit} still={still} exit={()=>drive(false)}/>
+        <Yerevan visit={visit} still={still} returning={backAtMuseum} openMuseum={()=>showGallery(true)}
+          exit={()=>{drive(false);returnToPlaza(false)}}/>
       </Suspense>
     </SafeScene>
   </main>;
@@ -159,6 +171,7 @@ function Birthday(){
         <Visit visit={visit} drive={()=>drive(true)} home={!walking} exit={walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
           card={card} openCard={setCard}/>
       </SafeScene>
+      <RideInvite visit={visit}/>
       {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}
     </main>;
   }

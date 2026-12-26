@@ -3,6 +3,8 @@ import * as T from "three";
 import {useFrame} from "@react-three/fiber";
 import {roads,sample,nearest,destination,length,clamp} from "./yerevan-road.mjs";
 import {NewYear} from "./YerevanHoliday.jsx";
+import {Car} from "./YerevanCars.jsx";
+import {parked} from "./yerevan/buzand.mjs";
 import {Center} from "./yerevan/Center.jsx";
 import {detailed,key} from "./yerevan/buildings.mjs";
 import data from "./yerevan-map.json";
@@ -295,6 +297,18 @@ function Plaza(){
   </mesh>;
 }
 
+function Parking({c}){
+  const group=useRef();
+  useFrame(()=>{
+    group.current.visible=Math.hypot(c.x+327,c.z+95)<122;
+  });
+  return <group ref={group} visible={false}>
+    {parked.map(({x,z,yaw,model,paint})=><group key={x} position={[x,.02,z]} rotation={[0,yaw,0]}>
+      <Car model={model} paint={paint}/>
+    </group>)}
+  </group>;
+}
+
 export function City({phase,c,still,quality}){
   const {sections,props}=useMemo(city,[]);
   const sky=useRef(),hemi=useRef(),sun=useRef(),square=useRef();
@@ -341,6 +355,7 @@ export function City({phase,c,still,quality}){
     <Plaza/>
     {sections.map(({g,kind},i)=><mesh key={i} geometry={g} material={materials[kind]}/>)}
     {Object.entries(props).map(([shape,rows])=>rows.length?<Instances key={shape} rows={rows} shape={shape}/>:null)}
+    <Parking c={c}/>
     <Center still={still} phase={phase} quality={quality} bulbs={props.bulb} bake={winterLights}/>
     <LampGlow rows={props.bulb}/>
     <NewYear phase={phase} still={still}/>
