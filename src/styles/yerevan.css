@@ -92,3 +92,29 @@
 
 .drive .city-museum{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--base,16px) + 108px);z-index:3;white-space:nowrap;padding:10px 17px;box-shadow:0 4px 18px #0006}
 @media(max-height:530px){.drive .city-museum{bottom:calc(var(--base,16px) + 66px)}}
+
+.drive .ride-romance{position:absolute;display:grid;justify-items:center;gap:8px;top:calc(var(--top) + 128px);
+  left:50%;transform:translateX(-50%);z-index:7;white-space:nowrap}
+.drive .ride-romance button,.drive .ride-romance span{color:#ffe7db;background:#31192fef;
+  border:1px solid #f3b8ae94;border-radius:24px;padding:10px 15px;font:14px system-ui}
+.drive .ride-romance span{animation:air-gift 3.5s ease both;pointer-events:none;position:absolute;top:110%}
+.drive .ride-romance span+span{top:calc(110% + 46px)}
+@keyframes air-gift{0%{transform:translateY(14px);opacity:0}14%,79%{opacity:1}100%{transform:translateY(-6px);opacity:0}}
+@media(max-width:620px) and (orientation:portrait){
+ .drive .ride-romance{top:auto;bottom:calc(var(--base) + 220px)}
+ .drive .ride-romance span{top:auto;bottom:114%}
+ .drive .ride-romance span+span{top:auto;bottom:calc(114% + 44px)}
+ .drive:has(.street-actions) .drive-route{width:94%;padding:8px 5px}
+ .drive:has(.street-actions) .drive-route strong{font-size:14px}
+ .drive:has(.street-actions) .drive-tools{top:calc(var(--top) + 134px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .drive .ride-romance{top:calc(var(--top) + 52px)}
+ .drive .ride-romance button{min-height:34px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.drive .ride-romance span{animation:none}}
+
+@media(max-width:420px){
+ .drive:has(.street-actions) .drive-route strong{font-size:13px}
+ .drive:has(.street-actions) .drive-tools{top:calc(var(--top) + 140px)}
+}

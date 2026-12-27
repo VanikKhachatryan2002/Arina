@@ -79,8 +79,9 @@ function Sky({ quality, glow }) {
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
       <pointsMaterial map={glow} color="#dce6ff" size={0.24} transparent opacity={0.9} depthWrite={false} fog={false} />
     </points>
-    <group position={[0, 7.4, -83]}>
-      <mesh><sphereGeometry args={[1.6, 40, 24]} /><meshBasicMaterial color="#f0e7d5" fog={false} /></mesh>
+    <group position={[-3.8, 9.5, -95]}>
+      <sprite scale={[23,23,1]}><spriteMaterial map={glow} color="#aad4ff" transparent opacity={.29} blending={THREE.AdditiveBlending} depthWrite={false} fog={false}/></sprite>
+      <mesh><sphereGeometry args={[1.84, 40, 24]} /><meshBasicMaterial color="#f0e7d5" fog={false} /></mesh>
       <sprite scale={[10, 10, 1]}><spriteMaterial map={glow} color="#c7d6ff" transparent opacity={0.23} depthWrite={false} fog={false} /></sprite>
       {[[-0.45, 0.36, 1.42, 0.27], [0.51, -0.31, 1.4, 0.32], [0.3, 0.72, 1.34, 0.16], [-0.64, -0.53, 1.29, 0.19]].map(([x, y, z, r], i) =>
         <mesh key={i} position={[x, y, z]}><circleGeometry args={[r, 20]} /><meshBasicMaterial color="#d4d0c7" transparent opacity={0.35} fog={false} /></mesh>)}
@@ -120,22 +121,29 @@ function RoseGarden({ quality, glow, reducedMotion }) {
   const points = useRef();
   const roses = useMemo(() => {
     const random = seededRandom(27);
-    const petals = [], leaves = [], stems = [], fallen = [], archBlooms = [];
+    const petals = [], leaves = [], stems = [], fallen = [];
     const colors = ["#b94b68", "#e9a5b5", "#d58099", "#f0d7d6"];
-    const rows = quality === "high" ? 17 : 12;
+    const rows = quality === "high" ? 26 : 17;
     for (const side of [-1, 1]) {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < 3; column++) {
-          const x = side * (2.35 + column * 1.12 + random() * 0.25);
-          const z = -51.2 - row / (rows - 1) * 20;
-          const height = 0.6 + random() * 0.7;
+          const x = side * (2.17 + column * .85 + random() * .64);
+          const z = -51.2 - row / (rows - 1) * 20 + (random()-.5)*.75;
+          const height = .74 + random() * .55 + column*.12;
           const color = colors[Math.floor(random() * colors.length)];
           stems.push({ position: [x, height / 2 + 0.2, z], scale: [0.017, height / 2, 0.017], color: "#365a3e" });
           for (let j = 0; j < 3; j++) leaves.push({ position: [x + (j % 2 ? 0.11 : -0.11), 0.35 + j * 0.2, z], scale: [0.18, 0.045, 0.07], rotation: [0, j * 1.8, 0.45], color: j % 2 ? "#395943" : "#4f6d4d" });
-          for (let j = 0; j < 11; j++) {
-            const angle = j * 2.4;
-            const radius = j < 4 ? 0.04 : 0.11;
-            petals.push({ position: [x + Math.cos(angle) * radius, height + 0.22 + (j < 4 ? 0.035 : 0), z + Math.sin(angle) * radius], scale: [0.1, j < 4 ? 0.115 : 0.09, 0.04], rotation: [0.3, -angle, j < 4 ? 0.1 : 0.5], color });
+          const tilt=random()*.7;
+          const size=.62+random()*.42;
+          for (let j = 0; j < 19; j++) {
+            const angle=j*2.4;
+            const radius=(.025+.095*j/19)*size;
+            const curl=j/19;
+            petals.push({
+              position:[x+Math.cos(angle)*radius,height+.26-curl*.063+Math.sin(angle)*tilt*radius,z+Math.sin(angle)*radius],
+              scale:[(.053+curl*.061)*size,(.09-curl*.022)*size,.018*size],
+              rotation:[.13+curl*.94,-angle-Math.PI/2,.17+tilt*.42],color
+            });
           }
         }
       }
@@ -143,14 +151,7 @@ function RoseGarden({ quality, glow, reducedMotion }) {
     for (let i = 0; i < (quality === "high" ? 160 : 70); i++) {
       fallen.push({ position: [(random() - 0.5) * 3.4, 0.018, -5 - random() * 65], scale: [0.045, 0.008, 0.07], rotation: [0, random() * Math.PI, 0], color: colors[i % 3] });
     }
-    for (const z of [-52, -61, -70]) {
-      for (let j = 0; j < 22; j++) {
-        const angle = j / 21 * Math.PI;
-        const x = Math.cos(angle) * 1.95, y = 2.55 + Math.sin(angle) * 1.95;
-        archBlooms.push({ position: [x, y, z], scale: [0.14, 0.11, 0.13], color: colors[j % colors.length] });
-      }
-    }
-    return { petals, leaves, stems, fallen, archBlooms };
+    return { petals, leaves, stems, fallen };
   }, [quality]);
   const fireflies = useMemo(() => {
     const random = seededRandom(45), data = new Float32Array((quality === "high" ? 65 : 22) * 3);
@@ -163,7 +164,7 @@ function RoseGarden({ quality, glow, reducedMotion }) {
       <planeGeometry args={[12, 24]} /><meshStandardMaterial color="#343b3b" roughness={0.95} />
     </mesh>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, -62]}>
-      <planeGeometry args={[3.6, 24]} /><meshStandardMaterial color="#b7b6bb" roughness={0.58} metalness={0.08} />
+      <planeGeometry args={[3.6, 24]} /><meshStandardMaterial color="#5a5450" roughness={0.58} metalness={0.08} />
     </mesh>
     {[-1, 1].map(side => <group key={side}>
       <mesh position={[side * 3.92, 0.09, -62]}><boxGeometry args={[3.7, 0.18, 23.5]} /><meshStandardMaterial color="#1a302b" roughness={1} /></mesh>
@@ -185,15 +186,38 @@ function RoseGarden({ quality, glow, reducedMotion }) {
     <RepeatedSpheres items={roses.leaves} />
     <RepeatedSpheres items={roses.stems} />
     <RepeatedSpheres items={roses.fallen} roughness={0.8} />
-    <RepeatedSpheres items={roses.archBlooms} roughness={0.7} />
+
     <points ref={points}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[fireflies, 3]} /></bufferGeometry>
       <pointsMaterial map={glow} color="#ffe1a0" size={0.13} transparent opacity={0.7} depthWrite={false} />
     </points>
+    {[-51,-54,-57,-60,-63,-66,-69,-72].flatMap(z=>[-1,1].map(s=><sprite key={s+":"+z}
+      position={[s*1.99,1.16,z+.21]} scale={[1.44,1.44,1]}>
+      <spriteMaterial map={glow} color="#ffc775" transparent opacity={.56}
+        depthWrite={false} blending={THREE.AdditiveBlending}/>
+    </sprite>))}
+    {[-52,-61,-70].flatMap(z=>[-1,1].map(side=><sprite key={side+":"+z} position={[side*2.12,1.14,z+.25]} scale={[2.35,2.35,1]}>
+      <spriteMaterial map={glow} color="#ffb653" transparent opacity={.96} depthWrite={false} blending={THREE.AdditiveBlending}/>
+    </sprite>))}
+    <group position={[0,0,-76.8]}>
+      <mesh><cylinderGeometry args={[2.2,2.38,.96,48]}/><meshStandardMaterial color="#797879"/></mesh>
+      <mesh position={[0,.52,0]}><cylinderGeometry args={[2.1,2.1,.07,48]}/><meshStandardMaterial color="#417189" roughness={.21} metalness={.4}/></mesh>
+      <mesh position={[0,1.15,0]}><cylinderGeometry args={[.13,.38,1.25,16]}/><meshStandardMaterial color="#d7c1a6"/></mesh>
+      <mesh position={[0,1.67,0]}><cylinderGeometry args={[.9,.25,.31,32]}/><meshStandardMaterial color="#ceb9a3"/></mesh>
+      <mesh position={[0,2.12,0]}><cylinderGeometry args={[.044,.1,.65,12]}/><meshStandardMaterial color="#a37c44"/></mesh>
+      {Array.from({length:12},(_,i)=><group rotation={[0,i*Math.PI/6,0]} key={i}>
+        <mesh><tubeGeometry args={[new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,2.44,0),new THREE.Vector3(.81,3.01,0),new THREE.Vector3(1.44,.58,0)),18,.014,5,false]}/>
+          <meshStandardMaterial color="#addbff" transparent opacity={.66} roughness={.15} metalness={.44}/>
+        </mesh>
+      </group>)}
+      <pointLight position={[0,1,1.8]} intensity={8} distance={6} color="#ffd09d"/>
+    </group>
     <mesh position={[0, 0.28, -73.7]}><boxGeometry args={[12, 0.56, 0.3]} /><meshStandardMaterial color="#b1a99b" /></mesh>
     {Array.from({ length: 15 }, (_, i) => <mesh key={i} position={[-5.6 + i * 0.8, 0.8, -73.7]}><cylinderGeometry args={[0.055, 0.08, 0.7, 8]} /><meshStandardMaterial color="#c6bdac" /></mesh>)}
     <mesh position={[0, 1.2, -73.7]}><boxGeometry args={[12, 0.12, 0.4]} /><meshStandardMaterial color="#c6bdac" /></mesh>
-    <pointLight position={[0, 3.5, -60]} intensity={quality === "high" ? 42 : 30} distance={26} color="#e7bdac" decay={2} />
+    <pointLight position={[0, 3.5, -68]} intensity={14} distance={14} color="#ffd8a8" decay={2} />
+    <pointLight position={[0, 3.5, -54]} intensity={16} distance={14} color="#ffd8a8" decay={2} />
+    <pointLight position={[0, 3.5, -60]} intensity={quality === "high" ? 23 : 18} distance={26} color="#e7bdac" decay={2} />
   </>;
 }
 

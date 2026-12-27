@@ -102,7 +102,7 @@ function Figure({control,still,visit,cat=false,home=false,vanik=false}){
   const modelRig=useMemo(()=>male?vanikBody(model.scene.children[0],home):
     rig(model.scene.children[0],cat,home,vanik),[model,cat,home,vanik,male]);
   const {mesh,limbs,neck,tail,blink}=modelRig;
-  const place=home?"home":"garden";
+  const place=control.place||(home?"home":"garden");
   const active=visit?.pair?.type==="together"?visit.pair:visit?.solo?.[male?"vanik":"arina"];
   const cue=!cat&&active?.place===place?active:null;
   const holder=useRef(),blend=useRef(0);
@@ -122,7 +122,8 @@ function Figure({control,still,visit,cat=false,home=false,vanik=false}){
     }
     const phase=cat?control.catPhase:control.phase;
     const speed=cat?control.catSpeed:control.speed;
-    const amp=blend.current=still?0:THREE.MathUtils.damp(blend.current,Math.min(1,speed*1.4),14,dt);
+    const sprint=!cat&&speed>1.3;
+    const amp=blend.current=still?0:THREE.MathUtils.damp(blend.current,Math.min(sprint?1.3:1,speed*1.4),14,dt);
     const t=still?0:clock.elapsedTime;
     if(blink)blink.value=still?0:1-smooth(Math.abs((t+.29*Math.sin(t))%4.62-2.7),.022,.113);
     const stride=amp*Math.sin(phase);

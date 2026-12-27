@@ -1,13 +1,16 @@
 import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {VisitButton,RideInvite} from "./SharedVisit.jsx";
+import Emotions from "./Emotions.jsx";
+import RunToggle from "./RunToggle.jsx";
 import MuseumVisitors from "./MuseumVisitors.jsx";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
-import { GALLERY_BENCHES as BENCHES, stepGalleryMovement } from "./museum-navigation.mjs";
+import { besideVisitor,GALLERY_BENCHES as BENCHES, stepGalleryMovement } from "./museum-navigation.mjs";
 
 const BASE = import.meta.env.BASE_URL;
 import { createMuseumCollection } from "./museum-collection.mjs";
+import PalaceDetail from "./PalaceDetail.jsx";
 import PalaceAtmosphere from "./PalaceAtmosphere.jsx";
 import { joystickVector } from "./museum-input.mjs";
 const clamp = THREE.MathUtils.clamp;
@@ -103,15 +106,8 @@ function Column({ x, z }) {
     <Box position={[0, 0.32, 0]} size={[0.61, 0.12, 0.61]} />
     <mesh position={[0, 1.94, 0]} castShadow receiveShadow>
       <cylinderGeometry args={[0.21, 0.27, 3.12, 24]} />
-      <meshStandardMaterial color="#e5dfd2" roughness={0.75} />
+      <meshStandardMaterial color="#e9d5b8" roughness={0.75} />
     </mesh>
-    {Array.from({ length: 12 }, (_, i) => {
-      const angle = i / 12 * Math.PI * 2;
-      return <mesh key={i} position={[Math.cos(angle) * 0.232, 1.94, Math.sin(angle) * 0.232]}>
-        <cylinderGeometry args={[0.012, 0.017, 2.95, 6]} />
-        <meshStandardMaterial color="#d2cab8" roughness={0.9} />
-      </mesh>;
-    })}
     <Box position={[0, 3.51, 0]} size={[0.55, 0.18, 0.55]} />
     <Box position={[0, 3.68, 0]} size={[0.78, 0.16, 0.78]} />
   </group>;
@@ -161,7 +157,7 @@ function Painting({ work }) {
     </mesh>
     <primitive object={target} />
     <Box position={[0, 3.94, 0.6]} size={[0.46, 0.06, 0.15]} color="#493f30" metalness={0.7} />
-    <spotLight position={[0, 3.86, 1.2]} target={target} color="#ffe6bd" intensity={42} distance={8} angle={0.68} penumbra={0.95} decay={2} />
+    <spotLight position={[0, 3.86, 1.2]} target={target} color="#ffe6bd" intensity={31} distance={8} angle={0.68} penumbra={0.95} decay={2} />
   </group>;
 }
 
@@ -171,32 +167,34 @@ function Hall({ works, quality, reducedMotion }) {
   return <>
     <color attach="background" args={["#090f22"]} />
     <fog attach="fog" args={["#11182c", 35, 110]} />
-    <hemisphereLight args={["#b9cfff", "#51445d", 0.8]} />
-    <ambientLight intensity={0.16} />
-    <directionalLight position={[3, 10, -18]} intensity={1.6} color="#c6d7ff" castShadow={quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-normalBias={0.035} />
+    <hemisphereLight args={["#abc7ff", "#4f3449", .38]} />
+    <ambientLight intensity={0.085} />
+
+    <directionalLight position={[3, 10, -18]} intensity={.58} color="#d4dfff" castShadow={quality === "high"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-normalBias={0.035} />
     <Environment resolution={64}>
       <Lightformer form="rect" intensity={1.8} color="#b6caff" position={[0, 8, -18]} rotation={[Math.PI / 2, 0, 0]} scale={[9, 40, 1]} />
-      <Lightformer form="rect" intensity={0.8} color="#f2c7a7" position={[0, 3, 5]} scale={[8, 5, 1]} />
+      <Lightformer form="rect" intensity={0.8} color="#ffe0b1" position={[0, 3, 5]} scale={[8, 5, 1]} />
     </Environment>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -22]} receiveShadow>
       <planeGeometry args={[12, 56]} />
       {quality === "high" ? <MeshReflectorMaterial map={oak} bumpMap={oak} bumpScale={0.018} resolution={512} blur={[280, 90]} mixBlur={0.78} mixStrength={0.65} mirror={0.3} color="#c5a47c" metalness={0.12} roughness={0.32} depthScale={0.5} minDepthThreshold={0.6} maxDepthThreshold={1.4} /> : <meshPhysicalMaterial map={oak} bumpMap={oak} bumpScale={0.018} roughness={0.3} clearcoat={0.7} />}
     </mesh>
     {[-1, 1].map(side => <group key={side}>
-      <Box position={[side * 6.12, 4.75, -22]} size={[0.24, 9.5, 56]} color="#e4dfd3" />
-      <Box position={[side * 5.96, 0.2, -22]} size={[0.1, 0.4, 56]} color="#b8ac95" />
-      <Box position={[side * 5.9, 0.43, -22]} size={[0.16, 0.08, 56]} color="#e5dccb" />
-      <Box position={[side * 5.94, 3.75, -22]} size={[0.2, 0.16, 56]} color="#c9bea8" />
-      <Box position={[side * 5.86, 3.89, -22]} size={[0.32, 0.12, 56]} color="#eee6d7" />
+      <Box position={[side * 6.12, 4.75, -22]} size={[0.24, 9.5, 56]} color="#203e46" />
+      <Box position={[side * 5.96, 0.2, -22]} size={[0.1, 0.4, 56]} color="#39271e" />
+      <Box position={[side * 5.9, 0.43, -22]} size={[0.16, 0.08, 56]} color="#9a7747" />
+      <Box position={[side * 5.94, 3.75, -22]} size={[0.2, 0.16, 56]} color="#765535" />
+      <Box position={[side * 5.86, 3.89, -22]} size={[0.32, 0.12, 56]} color="#dfc99b" />
       <Box position={[side * 5.8, 0.025, -22]} size={[0.22, 0.02, 56]} color="#5e4128" />
       {[-6, -14, -22, -30, -38, -46, 5].map(z => <Column key={z} x={side * 5.5} z={z} />)}
     </group>)}
+    <PalaceDetail high={quality==="high"}/>
     <PalaceAtmosphere quality={quality} reducedMotion={reducedMotion} />
     {[-46, -38, -30, -22, -14, -6, 5].map(z => <Arch key={z} z={z} />)}
-    {[-1, 1].map(side => <Box key={side} position={[side * 4.65, 4.75, -50.15]} size={[3, 9.5, 0.3]} />)}
-    <Box position={[0, 7.8, -50.15]} size={[6.3, 3.4, 0.3]} />
+    {[-1, 1].map(side => <Box key={side} position={[side * 4.65, 4.75, -50.15]} size={[3, 9.5, 0.3]} color="#21434b" />)}
+    <Box position={[0, 7.8, -50.15]} size={[6.3, 3.4, 0.3]} color="#21434b" />
     <mesh position={[0, 3.05, -50]}><torusGeometry args={[3.08, 0.12, 8, 48, Math.PI]} /><meshStandardMaterial color="#bda477" metalness={0.65} roughness={0.35} /></mesh>
-    <Box position={[0, 4.75, 6.15]} size={[12.5, 9.5, 0.3]} />
+    <Box position={[0, 4.75, 6.15]} size={[12.5, 9.5, 0.3]} color="#203e46" />
     {BENCHES.map(z => <Bench key={z} z={z} />)}
     {works.map(work => <Painting key={work.index} work={work} />)}
   </>;
@@ -214,7 +212,7 @@ function Player({ role, running, setRunning, input, works, onNearby, destination
       camera.position.set(destination.x ?? 0, 1.65, destination.z);
       angles.current = { yaw: destination.yaw ?? (destination.side === -1 ? Math.PI / 2 : -Math.PI / 2), pitch: destination.pitch ?? 0.08 };
     } else {
-      camera.position.set(role ? (role==="vanik" ? -.88 : .88) : 0, 1.65, 4.3);
+      camera.position.set(role ? (role==="vanik" ? -.88 : .88) : 0, 1.65, 2.65);
       angles.current = { yaw: 0, pitch: 0.025 };
     }
     velocity.current.set(0, 0);
@@ -260,7 +258,7 @@ function Player({ role, running, setRunning, input, works, onNearby, destination
       const keys = input.current.keys;
       const x = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
       const z = Number(keys.has("KeyW") || keys.has("ArrowUp")) - Number(keys.has("KeyS") || keys.has("ArrowDown"));
-      stepGalleryMovement(camera.position, velocity.current, { x: x + input.current.touch.x, y: z + input.current.touch.y }, angles.current.yaw, dt);
+      stepGalleryMovement(camera.position, velocity.current, { x: x + input.current.touch.x, y: z + input.current.touch.y, run:input.current.run||keys.has("ShiftLeft")||keys.has("ShiftRight") }, angles.current.yaw, dt);
       scratch.euler.set(angles.current.pitch, angles.current.yaw, 0);
       camera.quaternion.setFromEuler(scratch.euler);
     } else velocity.current.set(0, 0);
@@ -275,7 +273,7 @@ function Player({ role, running, setRunning, input, works, onNearby, destination
         if (d < distance && scratch.offset.normalize().dot(scratch.forward) > 0.72) { closest = work; distance = d; }
       }
       onNearby(closest);
-      onPassage(camera.position.z < -70 ? "next" : camera.position.z > 3 ? "previous" : null);
+      onPassage(camera.position.z < -70 ? "next" : camera.position.z > 4.45 ? "previous" : null);
       onGarden(camera.position.z < -49.5);
     }
   });
@@ -317,10 +315,11 @@ function TouchPad({ input }) {
 
 export default function MuseumPage({visit,back}={}) {
   const [archive, setArchive] = useState(null);
-  const [room, setRoom] = useState(0);
+  const meeting=visit?.meeting?.place==="museum"?visit.meeting.pose:null;
+  const [room, setRoom] = useState(meeting?.[0]??0);
   const [query, setQuery] = useState("");
   const [passage, setPassage] = useState(null);
-  const [inGarden, setInGarden] = useState(false);
+  const [inGarden, setInGarden] = useState(!!meeting&&meeting[2]<-49.5);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const works = useMemo(() => archive?.works.filter(work => work.room === room) || null, [archive, room]);
   const roomStories = useMemo(() => archive?.stories.filter(story => story.room === room) || [], [archive, room]);
@@ -331,11 +330,11 @@ export default function MuseumPage({visit,back}={}) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [running, setRunning] = useState(false);
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(!!meeting);
   const [collection, setCollection] = useState(false);
   const [story, setStory] = useState(null);
   const [nearby, setNearby] = useState(null);
-  const [destination, setDestination] = useState(null);
+  const [destination, setDestination] = useState(()=>meeting?besideVisitor(meeting):null);
   const [resetToken, setResetToken] = useState(0);
   const [quality, setQuality] = useState(() => window.matchMedia("(pointer: coarse), (max-width: 768px)").matches ? "balanced" : "high");
   const [dragMode, setDragMode] = useState(false);
@@ -349,6 +348,14 @@ export default function MuseumPage({visit,back}={}) {
     input.current.keys.clear(); input.current.touch = { x: 0, y: 0 };
     setRunning(false);
   }, []);
+  const cue=visit?.pair?.place==="museum"?visit.pair:null;
+  const preview=visit?.solo?.[visit.role||"arina"]?.place==="museum";
+  const finishGesture=useCallback(point=>{
+    setDestination(point);
+    setResetToken(n=>n+1);
+    input.current.keys.clear();
+  },[]);
+  useEffect(()=>{if(cue||preview)pause()},[cue,preview,pause]);
   const enter = () => {
     setEntered(true); setRunning(true); setCollection(false); setStory(null);
     if (!coarse && canvas.current?.requestPointerLock) {
@@ -376,10 +383,15 @@ export default function MuseumPage({visit,back}={}) {
   }, []);
   useEffect(() => {
     const keydown = e => {
-      if (document.querySelector("dialog[open]")) return;
+      if (cue || preview || document.querySelector("dialog[open]")) return;
+      if(e.code==="KeyG"&&!e.repeat&&!story&&!collection){
+        e.preventDefault();
+        document.querySelector(".gallery-actions .emote-open")?.click();
+        return;
+      }
       if (e.code === "Escape") { pause(); setCollection(false); setStory(null); return; }
       if (!running || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
-      if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) { e.preventDefault(); input.current.keys.add(e.code); }
+      if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) { e.preventDefault(); input.current.keys.add(e.code); }
       if (e.code === "KeyE" && nearby) inspect(nearby);
       else if (e.code === "KeyE" && passage) changeRoom(room + (passage === "next" ? 1 : -1));
     };
@@ -388,13 +400,13 @@ export default function MuseumPage({visit,back}={}) {
     window.addEventListener("keydown", keydown); window.addEventListener("keyup", keyup);
     document.addEventListener("pointerlockerror", lockError);
     return () => { window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); document.removeEventListener("pointerlockerror", lockError); };
-  }, [running, nearby, pause, inspect, passage, room, changeRoom]);
+  }, [running, nearby, pause, inspect, passage, room, changeRoom,cue,preview,story,collection]);
   useEffect(() => () => { if (document.pointerLockElement) document.exitPointerLock(); }, []);
   useEffect(() => {
     if (collection || story) closeButton.current?.focus();
   }, [collection, story]);
   useEffect(() => {
-    if (ready && !running && !collection && !story) document.querySelector(".museum-enter")?.focus();
+    if (ready && !running && !collection && !story&&!document.querySelector("dialog[open]")) document.querySelector(".museum-enter")?.focus();
   }, [ready, running, collection, story]);
   const jump = work => {
     pause(); setNearby(null); setPassage(null); setInGarden(false); setRoom(work.room);
@@ -402,7 +414,7 @@ export default function MuseumPage({visit,back}={}) {
   };
   const visitGarden = () => {
     pause(); setNearby(null); setPassage(null); setInGarden(true);
-    setDestination({ x: 0, z: -51, yaw: 0, pitch: 0.035 });
+    setDestination({ x:visit?.role?(visit.vanik?-.67:.67):0, z: -51, yaw: 0, pitch: 0.035 });
     setCollection(false); setStory(null); setEntered(true);
   };
   return <main className={"museum-page" + (running ? " is-walking" : "") + (inGarden ? " in-garden" : "")}>
@@ -410,23 +422,35 @@ export default function MuseumPage({visit,back}={}) {
       {works && <Canvas shadows={quality === "high"} dpr={[1, quality === "high" ? 1.6 : 1.1]} camera={{ fov: 62, near: 0.1, far: 100, position: [0, 1.65, 4.3] }} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }} fallback={<div className="museum-failure">WebGL недоступен. <a href="new-album.html">Открыть альбом</a></div>} onCreated={({ gl }) => { gl.domElement.setAttribute("aria-label", "Интерактивная трёхмерная музейная галерея"); }}>
         <Suspense fallback={null}>
           <Hall works={works} quality={quality} reducedMotion={reducedMotion} />
-          {visit&&<MuseumVisitors visit={visit} room={room} still={reducedMotion}/>}
           <Player role={visit?.role} running={running} setRunning={setRunning} input={input} works={works} onNearby={setNearby} destination={destination} resetToken={resetToken} onReady={onReady} onPassage={setPassage} onGarden={setInGarden} />
+          {visit&&<MuseumVisitors visit={visit} room={room} still={reducedMotion} onFinish={finishGesture}/>}
+
         </Suspense>
       </Canvas>}
     </SceneBoundary>
     <div className="museum-vignette" />
     {visit&&<RideInvite visit={visit} pause={pause}/>}
-    {visit?.place==="museum"&&visit.peerHall!==null&&visit.peerHall!==room&&visit.peerHall<archive?.roomCount&&
-      <button className="museum-rejoin" onClick={()=>changeRoom(visit.peerHall)}>
-        {visit.vanik?"Арина":"Ваник"} · зал {visit.peerHall+1} →</button>}
+    {!cue&&!preview&&visit?.place==="museum"&&visit.peerHall!==null&&visit.peerHall<archive?.roomCount&&
+     (visit.peerHall!==room||visit.peerGarden!==inGarden)&&
+      <button className="museum-rejoin" onClick={()=>{
+        const frame=visit.peer.current;
+        if(frame?.place!=="museum"||frame.pose[0]>=archive.roomCount)return;
+        changeRoom(frame.pose[0]);
+        setDestination(besideVisitor(frame.pose));
+        setInGarden(frame.pose[2]<-49.5);
+      }}>
+        {visit.vanik?"Арина":"Ваник"} · {visit.peerGarden?"розовый сад":"зал "+(visit.peerHall+1)} →</button>}
     <header className="museum-header">
       <a className="museum-brand" href={back?"./birthday-2026.html":"index.html"} onClick={e=>{if(back){e.preventDefault();pause();back()}}} aria-label={back?"Вернуться на площадь":"На главную"}><span className="museum-mark">ВА</span><span>ЛУННЫЙ ДВОРЕЦ<small>ВАНИК И АРИНА</small></span></a>
-      <nav aria-label="Галерея">{visit?<VisitButton visit={visit} onOpen={pause}/>:<span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span>}<button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
+      <nav aria-label="Галерея" hidden={!!cue||preview}>{visit?<VisitButton visit={visit} onOpen={pause}/>:<span className="museum-private">ЛИЧНАЯ КОЛЛЕКЦИЯ</span>}<button onClick={() => { pause(); setCollection(true); }}>Коллекция <span>↗</span></button>{running && <button onClick={pause}>Пауза <span>Ⅱ</span></button>}</nav>
     </header>
-    {archive && <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>{inGarden ? "Розовый сад" : <>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</>}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
-    {archive && <button className="museum-garden-link" onClick={visitGarden}>Розовый сад <span>↗</span></button>}
-    {!running && !collection && !story && <section className="museum-welcome">
+    {archive && !cue&&!preview&& <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>{inGarden ? "Розовый сад" : <>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</>}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
+    {archive && !cue&&!preview&& <button className="museum-garden-link" onClick={inGarden?()=>changeRoom(room):visitGarden}>{inGarden?"В галерею":"Розовый сад"} <span>↗</span></button>}
+    {visit&&ready&&((!story&&!collection)||cue)&&<div className="gallery-actions">
+      {!preview&&<Emotions place="museum" visit={{...visit,room,roses:inGarden}} stop={pause}/>}
+      {running&&<RunToggle control={input.current}/>}
+    </div>}
+    {!running && !collection && !story && !cue && !preview && <section className="museum-welcome">
       <div className="museum-eyebrow"><span />{entered ? "НЕ ТОРОПИСЬ" : "ЛУННЫЙ ДВОРЕЦ НАШЕЙ ЛЮБВИ"}</div>
       <h1>{inGarden ? <>Среди роз<br /><em>только мы.</em></> : entered ? <>Побудь<br /><em>со мной.</em></> : <>Наше<br /><em>навсегда.</em></>}</h1>
       <p>Под звёздным небом — наша история.<br />В конце пути тебя ждёт розовый сад.</p>
@@ -437,7 +461,7 @@ export default function MuseumPage({visit,back}={}) {
     </section>}
     {running && <>
       <span className="museum-crosshair" aria-hidden="true" />
-      <div className="museum-walk-hint">{coarse || dragMode ? "ПРОВЕДИ ПАЛЬЦЕМ ДЛЯ ОБЗОРА" : "МЫШЬ — ОБЗОР"}<span />{coarse ? "ДЖОЙСТИК — ДВИЖЕНИЕ" : "W A S D — ДВИЖЕНИЕ"}<span />{coarse ? "ПАУЗА — ВВЕРХУ" : "ESC — ПАУЗА"}</div>
+      <div className="museum-walk-hint">{coarse || dragMode ? "ПРОВЕДИ ПАЛЬЦЕМ ДЛЯ ОБЗОРА" : "МЫШЬ — ОБЗОР"}<span />{coarse ? "ДЖОЙСТИК — ДВИЖЕНИЕ" : "WASD — ШАГ　 SHIFT — БЕГ　 G — ЭМОЦИИ"}<span />{coarse ? "ПАУЗА — ВВЕРХУ" : "ESC — ПАУЗА"}</div>
       {nearby && <button className="museum-nearby" onClick={() => inspect(nearby)}><small>{String(nearby.index + 1).padStart(2, "0")} / КОЛЛЕКЦИЯ</small><strong>{nearby.label}</strong><span>{coarse ? "Прочитать историю ↗" : "E · Прочитать историю"}</span></button>}
       {!nearby && passage && (passage === "next" ? room < archive.roomCount - 1 : room > 0) && <button className="museum-nearby" onClick={() => changeRoom(room + (passage === "next" ? 1 : -1))}><small>НАША ИСТОРИЯ ПРОДОЛЖАЕТСЯ</small><strong>{passage === "next" ? "Следующий зал" : "Предыдущий зал"}</strong><span>{coarse ? "Продолжить →" : "E · Продолжить"}</span></button>}
       {coarse && <TouchPad input={input} />}

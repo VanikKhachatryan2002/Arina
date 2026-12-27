@@ -19,10 +19,14 @@ export function useVisit(active){
   const [solo,setSolo]=useState({}),[notice,tell]=useState("");
   const [driving,setDriving]=useState(false),[ride,setRide]=useState(null);
   const [crossScene,allowTravel]=useState(false),[peerHall,setPeerHall]=useState(null);
+  const [peerGarden,setPeerGarden]=useState(false);
+  const [calls,allowCalls]=useState(false),[call,setCall]=useState(null);
+  const [arrival,arrive]=useState(null);
   const timers=useRef({});
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
+    allowCalls(false);setCall(null);arrive(null);
     setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
     setPair(null);setSolo({});tell("");enable(false);
   }
@@ -71,10 +75,18 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
-        enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);
+        enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);allowCalls(!!msg.calls);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
+      if(msg.type==="call"){tell("");setCall(msg)}
+      if(msg.type==="callEnd"){
+        setCall(null);
+        if(msg.reason==="timeout")message("Время приглашения истекло.");
+        if(msg.reason==="cancel")message("Приглашение закрыто.");
+        if(msg.reason==="moved")message("Место встречи изменилось. Позови ещё раз.");
+      }
+      if(msg.type==="arrive")arrive(msg);
       if(msg.type==="solo")play(msg);
       if(msg.type==="unavailable")message("Сейчас не получится. Попробуйте, когда оба будете на прогулке.");
       if(msg.type==="invite"||msg.type==="together"){
@@ -87,6 +99,7 @@ export function useVisit(active){
       }
       if(msg.type==="end"){
         setPair(p=>p?.id===msg.id?null:p);
+        if(msg.reason==="distance")message("Подойдите ближе друг к другу — до пяти метров.");
         if(msg.reason==="decline")message("Может быть, в другой раз 🤍");
         if(msg.reason==="expired")message("Время приглашения истекло.");
       }
@@ -99,9 +112,12 @@ export function useVisit(active){
       if(msg.type==="drive"||msg.type==="pose"||msg.type==="museum"){
         const previous=peer.current;
         peer.current=msg;locate(msg.place);
-        if(msg.place==="museum"&&(previous?.place!=="museum"||msg.pose[0]!==previous.pose[0]))setPeerHall(msg.pose[0]);
+        if(msg.place==="museum"){
+          if(previous?.place!=="museum"||msg.pose[0]!==previous.pose[0])setPeerHall(msg.pose[0]);
+          if(previous?.place!=="museum"||(previous.pose[2]<-49.5)!==(msg.pose[2]<-49.5))setPeerGarden(msg.pose[2]<-49.5);
+        }
       }
-      if(msg.type==="left"){peer.current=null;setPeerHall(null);locate(null);}
+      if(msg.type==="left"){peer.current=null;setPeerHall(null);setPeerGarden(false);locate(null);}
     };
     ws.onclose=e=>{
       clearTimeout(timeout);
@@ -117,7 +133,12 @@ export function useVisit(active){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+  return {calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+}
+
+function meetingName({place,hall,roses}){
+  if(place==="museum")return (roses?"Розовый сад · ":"Музей · ")+"зал "+(hall+1);
+  return {home:"Дом у камина",garden:"Зимний сад",city:"Прогулка по Еревану"}[place];
 }
 
 export function VisitButton({visit,onOpen}){
@@ -125,17 +146,38 @@ export function VisitButton({visit,onOpen}){
   const dialog=useRef();
   const [choice,choose]=useState("arina");
   const other=vanik?"Арина":"Ваник";
+  const {call,send}=visit;
+  const incoming=call&&call.from!==role;
   const title=place?other+(place==="home"?" дома":place==="city"?" в Ереване":place==="museum"?" в музее":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
   useEffect(()=>{if(role)dialog.current?.close()},[role]);
+  useEffect(()=>{
+    if(!call)return;
+    const el=dialog.current;
+    document.exitPointerLock?.();
+    onOpen?.();
+    if(!el.open)el.showModal();
+    return ()=>el.close();
+  },[call,onOpen]);
+  useEffect(()=>{if(visit.ride)dialog.current?.close()},[visit.ride]);
+  const cancelCall=()=>send({type:"callCancel",id:call.id});
   return <>
     <button className="visit-button" onClick={()=>{onOpen?.();dialog.current.showModal()}}>
       {!role&&status.startsWith("Нет связи")?"Нет связи · Войти":role?(vanik?"Ваник · ":"Арина · "):"♧ "}{title}
     </button>
     <dialog ref={dialog} className="visit-dialog" aria-label="Прогулка вдвоём"
-      onCancel={()=>{if(!role)leave()}}
+      onCancel={e=>{if(call){e.preventDefault();cancelCall()}else if(!role)leave()}}
       onClose={e=>e.target.querySelector("form")?.reset()}>
+      {call?<div className="meet-request">
+        <h2>{incoming?other+" зовёт тебя":"Приглашение отправлено"}</h2>
+        <p>{meetingName(call)}</p>
+        {incoming&&<button className="primary" onClick={()=>send({type:"come",id:call.id})}>Я иду</button>}
+        <button onClick={cancelCall}>{incoming?"Остаться здесь":"Отменить приглашение"}</button>
+      </div>:<>
       <h2>Прогулка вдвоём</h2>
       {role?<><p>{title}</p>
+        {visit.calls&&place&&!visit.ride&&!visit.pair&&<button className="primary" onClick={()=>send({type:"call"})}>
+          {vanik?"Позвать Арину к себе":"Позвать Ваника к себе"}</button>}
+        {visit.notice&&<p role="status">{visit.notice}</p>}
         <button onClick={()=>{leave();dialog.current.close()}}>Выйти из встречи</button></>:
         <form onSubmit={e=>{
           e.preventDefault();
@@ -152,6 +194,7 @@ export function VisitButton({visit,onOpen}){
           <button className="primary" disabled={status==="Соединяем…"}>Войти во встречу</button>
         </form>}
       <button onClick={()=>{if(!role)leave();dialog.current.close()}}>Закрыть</button>
+      </>}
     </dialog>
   </>;
 }

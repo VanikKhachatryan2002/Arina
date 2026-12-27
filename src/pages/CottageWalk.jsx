@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as THREE from "three";
 import {Walker,HouseCat} from "./GardenCharacters.jsx";
+import RunToggle from "./RunToggle.jsx";
 import Emotions from "./Emotions.jsx";
 import {together} from "./paired-motion.mjs";
 import VisitPlayers from "./VisitPlayers.jsx";
@@ -44,6 +45,8 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
     const movable=ready&&!mode&&!visit.pair;
     const key=(...keys)=>Number(keys.some(k=>c.keys.has(k)));
     let dx=0,dz=0;
+    const fast=c.run||key("ShiftLeft","ShiftRight");
+    const stepLength=dt*(fast?3.32:1.86);
     if(movable){
       c.yaw+=(key("KeyQ")-key("KeyE"))*1.7*dt;
       const u=c.stick.x+key("KeyD","ArrowRight")-key("KeyA","ArrowLeft");
@@ -61,20 +64,20 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
           c.path.shift();
           if(!c.path.length)onAction(c.target);
         }else{
-          const scale=Math.max(dist,dt*1.86);
+          const scale=Math.max(dist,stepLength);
           dx=a/scale;dz=b/scale;
         }
       }
     }
     const oldX=c.x,oldZ=c.z;
     if(c.path.length){
-      c.x+=dx*dt*1.86;c.z+=dz*dt*1.86;
+      c.x+=dx*stepLength;c.z+=dz*stepLength;
     }else{
-      if(free(c.x+dx*dt*1.86,c.z))c.x+=dx*dt*1.86;
-      if(free(c.x,c.z+dz*dt*1.86))c.z+=dz*dt*1.86;
+      if(free(c.x+dx*stepLength,c.z))c.x+=dx*stepLength;
+      if(free(c.x,c.z+dz*stepLength))c.z+=dz*stepLength;
     }
     const dist=Math.hypot(c.x-oldX,c.z-oldZ);
-    c.phase+=dist*4.55;c.speed=dist/Math.max(dt,.001)/1.86;
+    c.phase+=dist*(fast?3.38:4.55);c.speed=dist/Math.max(dt,.001)/1.86;
     const near=nearby(c.x,c.z);
     if(near!==last.current){onNear(near);last.current=near;}
     const actor=girl.current;
@@ -179,7 +182,17 @@ function Frost({close}){
 
 export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive,openCard,card}){
   const {vanik,night,lamps,light}=visit;
-  const c=useRef({x:vanik?-.85:0,z:2,yaw:0,facing:0,pitch:0,stick:{x:0,y:0},keys:new Set(),path:[],
+  const partner=visit.meeting?.place==="home"?visit.meeting.pose:null;
+  const spot=useState(()=>{
+    if(partner){
+      const [x,,z]=partner;
+      for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1.4,1.4],[-1.4,-1.4],[2,0],[-2,0]]){
+        if(free(x+dx,z+dz))return {x:x+dx,z:z+dz};
+      }
+    }
+    return {x:vanik?-.85:0,z:2};
+  })[0];
+  const c=useRef({...spot,yaw:0,facing:0,pitch:0,stick:{x:0,y:0},keys:new Set(),path:[],
     phase:0,catPhase:0,speed:0,catSpeed:0,curl:0,jump:0,seat:0,now:0,awakeUntil:0,petUntil:0,
     destination:new THREE.Vector3()}).current;
   const [mode,setMode]=useState(null),[near,onNear]=useState(null);
@@ -268,6 +281,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
         }} onPointerMove={steer} onLostPointerCapture={()=>{
           c.stick={x:0,y:0};pointer.current=null;if(knob.current)knob.current.style.transform="";
         }}><div ref={knob}>✧</div></div>
+        <RunToggle control={c}/>
         <Emotions visit={visit} place="home" stop={()=>{stop();c.path=[];travel(null)}}/>
         <div className="home-actions">
           <button onClick={petCat} aria-label={vanik?"Погладить пса":"Позвать и погладить котика"}>🐾 {vanik?"Пёс":"Котик"}</button>

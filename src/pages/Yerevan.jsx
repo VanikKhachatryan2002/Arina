@@ -5,6 +5,9 @@ import {byMuseum,nearDoor,galleryPath,galleryFront,parking,outsideGallery,buzand
 import {presets} from "./yerevan/Center.jsx";
 import {City} from "./YerevanCity.jsx";
 import {Car} from "./YerevanCars.jsx";
+import {together} from "./paired-motion.mjs";
+import Emotions from "./Emotions.jsx";
+import RunToggle from "./RunToggle.jsx";
 import {Walker} from "./GardenCharacters.jsx";
 import {VisitButton} from "./SharedVisit.jsx";
 import {cars,spawn,traffic,trafficCount,sample,nearest,roads,step,delta,damp,canWalk} from "./yerevan-road.mjs";
@@ -12,12 +15,12 @@ import "../styles/yerevan.css";
 
 const lightNames=["Смена дня и ночи","Золотой закат","Ночной Ереван","Ясный день"];
 const paint=["#f1c166","#efdfc5","#c53c58","#355478","#797371","#c5dfde","#f8e1b1","#775981"];
-const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"stop"};
+const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"stop",ShiftLeft:"shiftL",ShiftRight:"shiftR"};
 const clock=()=>Date.now()/1000;
 function newCar(vanik){
   const car=spawn(vanik);
   return {...car,model:vanik?1:0,keys:{},assist:true,light:2,foot:false,person:{...car},
-    walker:{speed:0,phase:0},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:-1}};
+    walker:{speed:0,phase:0,place:"city"},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:-1}};
 }
 function motor(){
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -77,7 +80,7 @@ function remote(c,p,dt){
   if(!c.foot)Object.assign(c.person,{x:px,z:pz,yaw:turn});
   c.foot=!!foot;
   const a=c.person;
-  c.walker.speed=Math.min(1,Math.hypot(a.x-px,a.z-pz)*5);
+  c.walker.speed=Math.min(2,Math.hypot(a.x-px,a.z-pz)*5);
   c.walker.phase+=dt*c.walker.speed*9;
   a.x+=(px-a.x)*f;a.z+=(pz-a.z)*f;a.yaw+=delta(a.yaw,turn)*f;
 }
@@ -94,11 +97,12 @@ function walk(c,dt){
     }
   }
   p.yaw+=((+!!k.right)-(+!!k.left))*dt*2.2;
-  const speed=c.guide?3.85:((+!!k.gas)-(+!!k.brake))*2.9;
+  const fast=c.run||k.shiftL||k.shiftR;
+  const speed=c.guide?(fast?5.8:3.85):((+!!k.gas)-(+!!k.brake))*(fast?5.8:2.9);
   const x=p.x+Math.sin(p.yaw)*dt*speed,z=p.z-Math.cos(p.yaw)*dt*speed;
   if(canWalk(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
   else if(speed)c.guide=false;
-  c.walker.speed=Math.min(1,Math.abs(speed));c.walker.phase+=dt*speed*4.4;
+  c.walker.speed=Math.min(2,Math.abs(speed)/2.9);c.walker.phase+=dt*speed*(fast?3.24:4.4);
 }
 function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
   const body=useRef(),guestCar=useRef(),person=useRef(),guestPerson=useRef();
@@ -149,9 +153,14 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
       c.hash=null;
       c.speed=0;
     }
+    const dance=c.foot&&visit.pair?.place==="city"&&visit.pair.type==="together";
     if(!garage&&!passenger){
-      if(c.foot)walk(c,dt);
-      else{
+      if(dance&&person.current){
+        together(visit.pair,person.current,c.walker,visit.vanik,camera,still);
+        Object.assign(c.person,{x:c.walker.x,z:c.walker.z,yaw:-c.walker.facing});
+        c.look=c.person.yaw;
+      }else if(c.foot&&!visit.pair)walk(c,dt);
+      else if(!c.foot){
         const input={gas:!!k.gas,brake:!!k.brake,left:!!k.left,right:!!k.right,stop:!!k.stop,assist:c.assist};
         const n=Math.max(1,Math.ceil(dt*60));
         for(let i=0;i<n;i++)step(c,input,dt/n,rivals);
@@ -167,7 +176,12 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
     const cycle=Math.sin(time*Math.PI/150);
     c.sky.current=damp(c.sky.current,[cycle,0,-1,1][player.light],1.8,dt);
     place(body.current,c);place(guestCar.current,peer);
-    place(person.current,c.person);place(guestPerson.current,peer.person);
+    if(!dance){
+      place(person.current,c.person);
+      c.walker.choreo=null;
+    }
+    if(dance&&guestPerson.current)together(visit.pair,guestPerson.current,peer.walker,!visit.vanik,null,still);
+    else place(guestPerson.current,peer.person);
     if(guestCar.current)guestCar.current.visible=same&&!garage&&(!aboard||passenger&&view!==2);
     if(body.current)body.current.visible=!passenger&&(garage||view!==2||c.foot);
     const mode=[garage,passenger,player.foot,view].join();
@@ -185,7 +199,7 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
     const ahead=garage?0:player.foot?1.4:inset?10:5.3;
     const focusHeight=garage?(narrow?h+radius*.093:2.65):player.foot?1.8:inset?1.26:1.05;
     focus.current.set(target.x+Math.sin(angle)*ahead,focusHeight,target.z-Math.cos(angle)*ahead);
-    camera.position.copy(cam.current);
+    if(!dance)camera.position.copy(cam.current);
     if(garage&&!narrow){
       focus.current.x-=1.85*Math.cos(angle);
       focus.current.z-=1.85*Math.sin(angle);
@@ -198,7 +212,8 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
       if(body.current&&behind>0&&behind<radius+2.5&&Math.abs(lateral)<2.3)body.current.visible=false;
       focus.current.y+=Math.max(-1.5,Math.min(10,c.tilt||0));
     }
-    camera.lookAt(focus.current);
+    if(!dance)camera.lookAt(focus.current);
+    else cam.current.copy(camera.position);
     if(!garage&&time-(c.refresh||0)>.12){
       c.refresh=time;
       plot(map.current,target,same&&!aboard?peer:null);
@@ -223,8 +238,8 @@ function World({quality,c,peer,visit,garage,view,map,status,still,passenger,aboa
     <City quality={quality} c={c.world} phase={c.sky} still={still}/>
     <group ref={body}><Car model={c.model} driver={c} detail/></group>
     {guest>=0&&<group ref={guestCar}><Car model={guest%3} driver={peer} detail/></group>}
-    {foot&&<group ref={person}><Suspense fallback={null}><Walker control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
-    {guest>=3&&<group ref={guestPerson}><Suspense fallback={null}><Walker control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
+    {foot&&<group ref={person}><Suspense fallback={null}><Walker visit={visit} control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
+    {guest>=3&&<group ref={guestPerson}><Suspense fallback={null}><Walker visit={visit} control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
     {paint.map((color,i)=><group key={color} ref={g=>{pool.current[i]=g}}><Car model={i%3} paint={color}/></group>)}
   </>;
 }
@@ -241,6 +256,19 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   const [c]=useState(()=>{
     const car=newCar(visit.vanik);
     if(returning&&!boarding)Object.assign(car,parking(visit.vanik),{foot:true,assist:false,person:outsideGallery(visit.vanik)});
+    const pose=visit.meeting?.place==="city"&&visit.meeting.pose;
+    if(pose&&!boarding){
+      const [,,,,,x,z,yaw]=pose;
+      const stop=nearest(x,z);
+      Object.assign(car,{x:stop.x,z:stop.z,yaw:stop.s.yaw,assist:false,foot:true});
+      for(const dx of [1.55,-1.55,0]){
+        const px=x+dx,pz=dx?z:z+1.6;
+        if(canWalk(px,pz)&&Math.hypot(px-car.x,pz-car.z)>1.3){
+          Object.assign(car.person,{x:px,z:pz,yaw});
+          break;
+        }
+      }
+    }
     return car;
   });
   const [peer]=useState(()=>{
@@ -248,7 +276,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     if(boarding&&visit.peer.current?.place==="city")remote(other,visit.peer.current.pose,1);
     return other;
   });
-  const [garage,park]=useState(!boarding&&!returning),[view,change]=useState(0),[guest,setGuest]=useState(-1);
+  const [garage,park]=useState(!boarding&&!returning&&!c.foot),[view,change]=useState(0),[guest,setGuest]=useState(-1);
   const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
   const [quality,setQuality]=useState(()=>{
     try{
@@ -265,6 +293,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   const [foot,onFoot]=useState(c.foot),[assist,help]=useState(c.assist),[hud,status]=useState({});
   const map=useRef(),options=useRef();
   const {ride,send}=visit;
+  const notes=Object.values(visit.solo).filter(cue=>cue?.place==="ride");
   const aboard=ride?.type==="aboard",passenger=aboard&&ride.driver!==visit.role;
   const offer=ride?.type==="offer",invited=offer&&ride.driver!==visit.role;
   const hasPeer=visit.driving&&(visit.place==="city"||visit.crossScene&&["home","garden","museum"].includes(visit.place));
@@ -288,11 +317,12 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     c.look=c.yaw;help(false);change(0);c.hash=null;
   }
   function enterMuseum(){
-    if(!c.foot||ride||!nearDoor(c.person.x,c.person.z))return;
+    if(!c.foot||ride||visit.pair||!nearDoor(c.person.x,c.person.z))return;
     reset();openMuseum?.();
   }
   function getOut(){
-    if(garage||aboard||offer||Math.abs(c.speed)>.55)return;
+    if(visit.pair)return;
+    if(garage||aboard||offer||visit.pair||Math.abs(c.speed)>.55)return;
     if(!c.foot){
       c.speed=0;
       const x=c.x-Math.cos(c.yaw)*1.72,z=c.z-Math.sin(c.yaw)*1.72;
@@ -307,8 +337,11 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   useEffect(()=>{
     function down(e){
       if(document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey)return;
-      if(e.code==="Escape"){exit();return}
-      if(garage||offer)return;
+      if(e.code==="Escape"){if(visit.pair){send({type:"cancel",id:visit.pair.id});return}exit();return}
+      if(garage||offer||visit.call||visit.pair)return;
+      if(e.code==="KeyG"&&c.foot&&!e.repeat){
+        document.querySelector(".street-actions .emote-open")?.click();return;
+      }
       if(e.code==="KeyE"&&!e.repeat){enterMuseum();return}
       if(!e.repeat&&e.code==="KeyC")change(i=>(i+1)%3);
       if(e.code==="KeyF"&&!e.repeat)getOut();
@@ -321,7 +354,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     return ()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",blur)};
   });
   useEffect(()=>{reset();c.speed=0},[passenger,garage]);
-  useEffect(()=>{if(offer){reset();c.speed=0}},[offer]);
+  useEffect(()=>{if(offer||visit.call){reset();c.speed=0}},[offer,visit.call]);
   useEffect(()=>()=>{c.audio?.close();if(visit.driving)send({type:"roadExit"})},[c,send,visit.driving]);
   const controls=(code,label,symbol)=><Pedal {...{c,code,label,press}}>{symbol}</Pedal>;
   return <section className={"drive"+(garage?" garage":"")} aria-label="Поездка по Еревану">
@@ -338,7 +371,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     </div>
     <div className="drive-top">
       <button onClick={exit}>← Назад</button>
-      <VisitButton visit={visit}/>
+      <VisitButton visit={visit} onOpen={reset}/>
       {!garage&&<button onClick={()=>{reset();c.speed=0;options.current.showModal()}} aria-label="Настройки поездки">☰</button>}
     </div>
     {garage?<div className="garage-card">
@@ -360,6 +393,10 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       <div className="drive-map"><canvas ref={map} width="260" height="260"/>
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a></div>
       {foot&&!ride&&hud.doorway&&openMuseum&&<button className="primary city-museum" onClick={enterMuseum}>Войти в музей · E</button>}
+      {foot&&!ride&&<div className="street-actions">
+        <RunToggle control={c}/>
+        <Emotions place="city" visit={visit} stop={reset}/>
+      </div>}
       <div className="drive-tools">
         {!foot&&<button aria-label="Сменить камеру" onClick={()=>change((view+1)%3)}>◉　{["Сзади","Сверху","Капот"][view]}</button>}
         {!ride&&hud.museum&&foot&&!hud.doorway&&<button onClick={()=>{
@@ -373,6 +410,12 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         <div className="steer">{controls("left","Влево","‹")}{controls("right","Вправо","›")}</div>
         <div className="pedals">{controls("brake","Тормоз и задний ход",foot?"↓":"Тормоз")}{controls("gas","Вперёд",foot?"↑":"Газ")}</div>
       </>}
+      {aboard&&visit.calls&&<div className="ride-romance">
+        {notes.map(note=><span key={note.id} role="status">{note.from==="vanik"?"Ваник":"Арина"} · воздушный поцелуй 💋</span>)}
+        <button type="button" aria-label="Послать воздушный поцелуй"
+          disabled={visit.solo[visit.role]?.place==="ride"}
+          onClick={()=>visit.perform("air","ride")}>💌 Отправить поцелуй</button>
+      </div>}
       {ride&&<div className="ride-prompt">
         {offer?<>{invited?(visit.vanik?"Арина":"Ваник")+" приглашает тебя прокатиться":"Ждём ответа…"}
           {invited&&<button className="primary" onClick={()=>send({type:"board",id:ride.id})}>Поехали</button>}</>:passenger?"Ты на пассажирском месте":"Вы едете вместе"}

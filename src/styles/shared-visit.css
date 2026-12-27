@@ -63,3 +63,72 @@ dialog.trip-invite h2 {font:26px/1.2 Georgia,serif;color:#ffdfa2;margin:0}
 dialog.trip-invite p {margin:0 0 6px}
 dialog.trip-invite button {color:#f8e5c4;background:#ffffff09;border:1px solid #987658;border-radius:24px;font:16px system-ui;min-height:46px}
 dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
+
+.visit-dialog .meet-request{text-align:center;padding:6px 10px}
+.visit-dialog .meet-request h2{color:#ffe1ac;margin-bottom:8px;text-wrap:balance}
+.visit-dialog .meet-request p{margin:0 0 22px;color:#fff6ef}
+.visit-dialog .meet-request button,.visit-dialog[open]>button.primary{display:block;width:100%;margin:9px auto;min-height:46px;border-radius:28px}
+.visit-dialog .meet-request button.primary,.visit-dialog[open]>button.primary{background:linear-gradient(120deg,#ffe7b4,#efbf87);color:#341f2b}
+
+.pace-switch,.gallery-actions .emote-open,.street-actions .emote-open,
+.gallery-actions .emote-invite,.street-actions .emote-invite{
+  color:#fff0d6;border:1px solid #e7c29580;border-radius:26px;background:#16182bee;
+  padding:10px 16px;font:14px/1.45 system-ui;min-height:42px;cursor:pointer;touch-action:manipulation;
+}
+.pace-switch[aria-pressed=true]{background:#f1ce99;color:#392436}
+.cottage .pace-switch{position:absolute;bottom:calc(75px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5}
+.gallery-actions,.street-actions{position:absolute;z-index:12;display:flex;align-items:center;gap:8px;
+  left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap}
+.gallery-actions .emote-invite,.street-actions .emote-invite{width:min(360px,92vw);white-space:normal;text-align:center}
+:is(.gallery-actions,.street-actions) .emote-invite button,
+:is(.gallery-actions,.street-actions) dialog.emote-menu button{cursor:pointer;font:14px system-ui;border-radius:16px;color:#f8e5c4;
+  border:1px solid #e9c8aa69;background:#ffffff0b;padding:7px 9px;min-height:43px}
+:is(.gallery-actions,.street-actions) .emote-invite button{margin:6px 3px 0}
+:is(.gallery-actions,.street-actions) .emote-invite button.primary{color:#2e1826;background:#ffdeb1}
+:is(.gallery-actions,.street-actions) dialog.emote-menu[open]{
+  position:fixed;inset:0;padding:20px 14px;width:min(372px,94vw);max-height:90dvh;overflow:auto;
+  white-space:normal;background:#211b2b;color:#fff1dc;margin:auto;border-radius:22px;text-align:center;border:1px solid #ffdcac80}
+:is(.gallery-actions,.street-actions) dialog.emote-menu h2{font:26px Georgia,serif}
+:is(.gallery-actions,.street-actions) .emote-notice{position:absolute;left:50%;bottom:105%;width:260px;transform:translateX(-50%);
+ background:#1c1629eb;color:#ffe9d0;text-align:center;border-radius:14px;white-space:normal;padding:9px}
+.museum-page:has(.emote-invite) :is(.museum-welcome,.museum-header,.museum-nearby,.museum-room-nav,.museum-garden-link,.pace-switch),
+.museum-page:has(nav[hidden]) :is(.museum-header,.museum-aim,.museum-crosshair),
+.drive:has(.emote-invite) :is(.drive-tools,.pedals,.steer,.drive-map,.drive-route,.pace-switch,.drive-top,.city-museum),
+.walk:has(.emote-invite) .pace-switch{display:none}
+@media(pointer:coarse),(max-width:760px){
+ .gallery-actions{bottom:calc(36px + env(safe-area-inset-bottom));left:auto;right:max(14px,env(safe-area-inset-right));transform:none}
+ .gallery-actions:has(.emote-invite),.street-actions:has(.emote-invite){left:50%;right:auto;transform:translateX(-50%)}
+ .street-actions{bottom:calc(131px + env(safe-area-inset-bottom))}
+ .street-actions button,.gallery-actions button{padding:9px 11px;font-size:13px}
+ .cottage .pace-switch{left:18px;transform:none;bottom:calc(192px + env(safe-area-inset-bottom))}
+}
+@media(max-height:490px){
+ .street-actions{bottom:7px}
+ .gallery-actions{bottom:6px}
+ .cottage .pace-switch{bottom:8px;left:12px;transform:none}
+}
+
+.gallery-actions .emote-grid,.street-actions .emote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gallery-actions .emote-grid button,.street-actions .emote-grid button{white-space:normal;height:auto;line-height:1.3}
+.museum-page .gallery-actions dialog.emote-menu[open]{pointer-events:auto}
+.museum-page:has(.emote-invite) .gallery-actions{bottom:calc(28px + env(safe-area-inset-bottom))}
+.museum-page:has(.emote-invite) .museum-header,.museum-page:has(.emote-invite) .museum-footer{display:none}
+.museum-page .gallery-actions .emote-open:focus-visible,.pace-switch:focus-visible{outline:2px solid #fff0b8;outline-offset:3px}
+
+.cottage .pace-switch{left:auto;right:max(18px,env(safe-area-inset-right));transform:none;
+ bottom:calc(120px + env(safe-area-inset-bottom));min-width:92px}
+.drive .street-actions button.pace-switch[aria-pressed="true"]{color:#321f23;background:#ffdda4}
+.drive .street-actions .emote-invite{z-index:15;line-height:1.35}
+@media(max-width:620px){
+ .cottage .pace-switch{bottom:calc(158px + env(safe-area-inset-bottom));left:22px;right:auto;min-height:42px}
+ .cottage.walk .emote-open{bottom:calc(206px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px){
+ .cottage .pace-switch{right:12px;bottom:max(8px,env(safe-area-inset-bottom))}
+ .cottage.walk .emote-open{bottom:max(8px,env(safe-area-inset-bottom))}
+}
+
+.drive .street-actions .emote-grid button:disabled,.gallery-actions .emote-grid button:disabled{opacity:.52}
+.drive .street-actions .emote-grid span,.gallery-actions .emote-grid span{line-height:1.2}
+.museum-page .gallery-actions .emote-menu[open] button:not(:disabled):hover,
+.drive .street-actions .emote-menu[open] button:not(:disabled):hover{background:#573448}

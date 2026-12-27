@@ -27,7 +27,7 @@ function Guest({visit,home,still,host}){
     actor.current.rotation.x+=(tilt-actor.current.rotation.x)*f;
     follow(pet.current,px,py,pz,turn,f);
     c.speed=speed;c.seat=seat;c.curl=curl;c.pet=touch;c.catSpeed=pace;
-    c.phase+=dt*speed*7.6;c.catPhase+=dt*pace*17;
+    c.phase+=dt*speed*(speed>1.3?5.9:7.6);c.catPhase+=dt*pace*17;
     if(visit.pair?.type==='together'&&visit.pair.place===frame.place)together(visit.pair,actor.current,c,vanik,null,still);
   });
   return <>

@@ -4,11 +4,13 @@ import {reactions} from "./reactions.mjs";
 export default function Emotions({visit,place,stop}){
   const {role,emotes,send,pair,solo,notice,perform}=visit;
   const menu=useRef();
-  const same=role&&visit.place===place&&emotes;
+  const same=role&&visit.place===place&&emotes&&!visit.call&&!visit.ride&&
+    (place!=="city"||visit.peer.current?.pose[8]===1)&&
+    (place!=="museum"||(visit.peerHall===visit.room&&visit.peerGarden===visit.roses));
   const pending=pair?.type==="invite",incoming=pending&&role!==pair.from;
   const self=role||"arina";
   useEffect(()=>{
-    if(!emotes||!role)return;
+    if(!emotes||!role||place==="city"||place==="museum")return;
     send({type:"stage",place});
     return ()=>send({type:"stage",place:null});
   },[role,place,emotes,send]);
@@ -17,15 +19,21 @@ export default function Emotions({visit,place,stop}){
     menu.current?.close();
     stop();
   },[pair]);
+  useEffect(()=>{
+    if(visit.call||visit.ride)menu.current?.close();
+  },[visit.call,visit.ride]);
   function choose(name){
     menu.current.close();
     perform(name,place);
   }
   const hint=!role?"Войдите в «Прогулку вдвоём», чтобы пригласить друг друга.":
     !emotes?"На сервере пока доступны только одиночные эмоции.":
-    !same?"Для приглашения нужно быть вместе в доме или в саду.":"Для действий вдвоём нужно согласие обоих.";
+    !same?"Подойдите друг к другу в одном месте. В Ереване оба должны выйти из машины.":"Для действий вдвоём нужно согласие обоих.";
   return <>
-    {!pair&&<button className="emote-open" onClick={()=>{stop();menu.current.showModal()}}>♡ Эмоции</button>}
+    {!pair&&<button className="emote-open" onClick={()=>{
+        stop();
+        if(!menu.current.open)menu.current.showModal();
+      }}>♡ Эмоции</button>}
     <dialog className="visit-dialog emote-menu" aria-label="Эмоции" ref={menu}>
       <h2>Эмоции</h2>
       {[false,true].map(shared=><React.Fragment key={String(shared)}>

@@ -6,8 +6,8 @@ import "../styles/museum.css";
 
 const MuseumPage=lazy(()=>import("./MuseumPage.jsx"));
 
-export default function MuseumTrip({visit,back}){
-  useEffect(()=>{notifyMuseumOpen().catch(()=>{})},[]);
+export default function MuseumTrip({visit,back,standalone}){
+  useEffect(()=>{if(!standalone)notifyMuseumOpen().catch(()=>{})},[standalone]);
   return <div className="museum-trip">
     <MuseumAccessGate back={back} prompt={<RideInvite visit={visit}/>}>
       <Suspense fallback={<div className="museum-access">Открываем музей…</div>}>

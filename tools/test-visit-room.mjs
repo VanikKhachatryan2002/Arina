@@ -195,3 +195,104 @@ test("museum presence forwards only bounded room poses, clearing on exit",t=>{
   a.send({type:"museumExit"});
   assert.equal(v.messages.at(-1).type,"left");
 });
+
+test("either visitor can invite the other to their current location with consent",t=>{
+  for(const [first,place] of [[true,"home"],[false,"garden"],[true,"museum"],[false,"city"]]){
+    const {a,v}=visitors(t);
+    const [host,guest]=first?[a,v]:[v,a];
+    const frame=place==="museum"?{type:"museum",pose:[2,1,-64,0]}:
+      place==="city"?{type:"drive",pose:[1,2,0,0,0,2,3,0,1,0,0]}:
+      {type:"pose",place,pose:Array(14).fill(0)};
+    guest.send({type:"museum",pose:[0,0,2,0]});
+    host.send(frame);
+    host.send({type:"call",place:"fake"});
+    const call=guest.messages.at(-1);
+    assert.equal(call.type,"call");
+    assert.equal(call.place,place);
+    assert.equal(call.roses,place==="museum");
+    host.send({type:"come",id:call.id});
+    assert.equal(guest.messages.at(-1).type,"call");
+    guest.send({type:"come",id:call.id});
+    assert.deepEqual(guest.messages.at(-2),{type:"arrive",id:call.id,place,pose:frame.pose});
+    guest.send({type:"come",id:call.id});
+    assert.equal(guest.messages.at(-1).type,"callEnd");
+  }
+});
+
+test("a call cannot move a guest after a hall change or cancellation",t=>{
+  for(const cancel of [true,false]){
+    const {a,v}=visitors(t);
+    a.send({type:"museum",pose:[0,1,-55,0]});
+    v.send({type:"museum",pose:[0,0,1,0]});
+    v.send({type:"call"});
+    const {id}=a.messages.at(-1);
+    if(cancel)a.send({type:"callCancel",id});
+    else v.send({type:"museum",pose:[1,0,1,0]});
+    a.send({type:"come",id});
+    assert.equal(a.messages.at(-1).type,"callEnd");
+    assert.equal(a.messages.some(m=>m.type==="arrive"),false);
+  }
+});
+
+test("both museum visitors can accept gestures in one hall or its rose garden",t=>{
+  for(const z of [-12,-63]){
+    const {a,v}=visitors(t);
+    a.send({type:"museum",pose:[1,.8,z,0]});
+    v.send({type:"museum",pose:[1,-.8,z,0]});
+    v.send({type:"react",name:"kiss"});
+    const request=a.messages.at(-1);
+    assert.equal(request.type,"invite");
+    a.send({type:"reply",accept:true,id:request.id});
+    a.send({type:"museum",pose:[1,.76,z,.22]});
+    assert.equal(a.messages.at(-1).type,"together");
+    assert.equal(a.messages.at(-1).stage.z,z);
+    v.send({type:"museum",pose:[2,0,3,0]});
+    assert.equal(a.messages.at(-2).type,"end");
+  }
+});
+
+test("different halls, separated paths and seated drivers cannot start a couple gesture",t=>{
+  for(const [room,z] of [[2,2],[1,-65],[1,-32]]){
+    const {a,v}=visitors(t);
+    a.send({type:"museum",pose:[1,0,2,0]});
+    v.send({type:"museum",pose:[room,1,z,0]});
+    v.send({type:"react",name:"hug"});
+    assert.equal(a.messages.some(m=>m.type==="invite"),false);
+  }
+  const {a,v}=visitors(t);
+  a.send(roadFrame);v.send(roadFrame);
+  v.send({type:"react",name:"waltz"});
+  assert.equal(a.messages.some(m=>m.type==="invite"),false);
+});
+
+test("Yerevan gestures track the walkers, end on entering the car",t=>{
+  const {a,v}=visitors(t);
+  const walk=x=>({...roadFrame,pose:[35,8,.4,0,0,x,12,0,1,0,1]});
+  a.send(walk(21));v.send(walk(23));
+  a.send({type:"react",name:"rose"});
+  const request=v.messages.at(-1);
+  assert.equal(request.type,"invite");
+  v.send({type:"reply",id:request.id,accept:true});
+  a.send(walk(21.1));
+  assert.equal(a.messages.at(-1).stage.x,22);
+  assert.equal(a.messages.at(-1).stage.z,12);
+  v.send(roadFrame);
+  assert.equal(a.messages.at(-2).type,"end");
+});
+
+test("a passenger and driver can send air kisses only during their shared ride",t=>{
+  const {a,v}=visitors(t);
+  a.send(roadFrame);v.send(roadFrame);
+  a.send({type:"offer"});
+  const id=v.messages.at(-1).id;
+  v.send({type:"board",id});
+  v.send({type:"react",name:"kiss"});
+  assert.equal(a.messages.at(-1).type,"aboard");
+  v.send({type:"react",name:"air",from:"arina",text:"untrusted"});
+  const note=a.messages.at(-1);
+  assert.deepEqual(note,{type:"solo",place:"ride",name:"air",from:"vanik",id:note.id});
+  assert.deepEqual(v.messages.at(-1),note);
+  a.send({type:"rideEnd",id});
+  a.send({type:"react",name:"air"});
+  assert.equal(v.messages.at(-1).type,"rideEnd");
+});

@@ -64,7 +64,7 @@ function Player({visit,vanik,control, still, onNear, onReady}) {
       camera.updateProjectionMatrix();
     }
   });
-  return <group ref={body} position={[vanik?-.74:0,0,8]}>
+  return <group ref={body} position={[control.entryX,0,control.entryZ]}>
     <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]} scale={[.36,.24,1]}>
       <circleGeometry args={[1,32]}/><meshBasicMaterial transparent opacity={.28} color="#2a111f" depthWrite={false}/>
     </mesh>
@@ -73,7 +73,8 @@ function Player({visit,vanik,control, still, onNear, onReady}) {
 }
 
 export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
-  const control=useRef({keys:new Set(),stick:{x:0,y:0},angle:0,pitch:0,x:0,z:8,audio:null,phase:0,speed:0,catPhase:0,catSpeed:0,running:false}).current;
+  const pose=visit.meeting?.place==="garden"?visit.meeting.pose:null;
+  const control=useRef({entryX:pose?pose[0]+(pose[0]>0?-1:1):visit.vanik?-.74:0,entryZ:pose?.[2]??8,keys:new Set(),stick:{x:0,y:0},angle:0,pitch:0,x:0,z:8,audio:null,phase:0,speed:0,catPhase:0,catSpeed:0,running:false}).current;
   const [running,setRunning]=useState(false);
   const [level,choose]=useState(()=>matchMedia("(pointer: coarse), (max-width:760px)").matches?1:2);
   const high=level===2;
@@ -153,7 +154,7 @@ export default function GardenWalk({visit,exit, still, wishes,ready,onReady}) {
       <VisitButton visit={visit}/>
     </div>
     <Emotions visit={visit} place="garden" stop={()=>{control.keys.clear();release();drag.current=null}}/>
-    <button className="run-toggle" aria-pressed={running} onClick={()=>{
+    <button className="run-toggle" title="Бег · Shift" aria-label="Бег" aria-pressed={running} onClick={()=>{
       control.running=!running;
       setRunning(!running);
     }}>{running?"Перейти на шаг":"Бежать"}</button>

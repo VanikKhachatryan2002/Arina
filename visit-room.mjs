@@ -30,7 +30,21 @@ export class VisitRoom {
     const me=this.players.get(role);
     const peer=this.players.get(role==="vanik"?"arina":"vanik");
     const place=me.frame?.place;
-    const ready=p=>["home","garden"].includes(place)&&p?.stage===place&&p.frame?.place===place;
+    const ready=p=>{
+      if(!p?.frame||p.frame.place!==place)return false;
+      if(place==="city")return p.frame.pose[8]===1;
+      if(place==="museum"){
+        const [hall,,z]=p.frame.pose;
+        return hall===me.frame.pose[0]&&(z<-49.5)===(me.frame.pose[2]<-49.5);
+      }
+      return ["home","garden"].includes(place)&&p.stage===place;
+    };
+    function actor(player){
+      const pose=player.frame.pose;
+      if(place==="city")return [pose[5],0,pose[6],-pose[7]];
+      if(place==="museum")return [pose[1],0,pose[2],pose[3]];
+      return pose.slice(0,4);
+    }
     const pair=this.pair;
     if(msg.type==="cancel"){
       if(pair&&msg.id===pair.id)this.end("cancel");
@@ -40,14 +54,24 @@ export class VisitRoom {
       if(pair?.type!=="invite"||msg.id!==pair.id||role===pair.from)return;
       if(msg.accept!==true)return this.end("decline");
       if(!ready(me)||!ready(peer))return this.end("away");
-      const a=this.players.get("arina").frame.pose.slice(0,4);
-      const v=this.players.get("vanik").frame.pose.slice(0,4);
+      const a=actor(this.players.get("arina"));
+      const v=actor(this.players.get("vanik"));
       const stage=meeting(a,v,place);
+      if(!stage)return this.end("distance");
       this.schedule({...pair,type:"together",stage,a,v},stage.approach+reactions[pair.name].duration+.25);
       return;
     }
     const name=msg.name;
-    if(typeof name!=="string"||!Object.hasOwn(reactions,name)||pair||!ready(me)||Date.now()<me.next)return;
+    if(typeof name!=="string"||!Object.hasOwn(reactions,name)||pair||this.call||Date.now()<me.next)return;
+    if(this.ride){
+      // Seated riders share a short note. Walking animations need two free actors.
+      if(this.ride.type==="aboard"&&name==="air"){
+        me.next=Date.now()+reactions.air.duration*1000;
+        this.broadcast({type:"solo",place:"ride",name,from:role,id:++this.serial});
+      }
+      return;
+    }
+    if(!ready(me))return;
     const def=reactions[name];
     me.next=Date.now()+900;
     const event={id:++this.serial,name,from:role,place};
@@ -56,6 +80,7 @@ export class VisitRoom {
       me.send({...event,type:"solo"});
       if(ready(peer))peer.send({...event,type:"solo"});
     }else if(ready(peer)){
+      if(!meeting(actor(me),actor(peer),place))return me.send({type:"end",id:event.id,reason:"distance"});
       this.schedule({...event,type:"invite"},18);
     }else me.send({type:"unavailable"});
   }
@@ -71,16 +96,17 @@ export class VisitRoom {
         ![0,1,2,3].includes(p[10]))return;
       if(this.ride?.type==="aboard"&&role!==this.ride.driver)return;
       if(this.pair||p[8]||(this.ride?.type==="offer"&&Math.abs(p[3])>1))this.stopRide();
-      if(this.pair)this.end("away");
+      if(this.pair&&(!p[8]||this.pair.place!=="city"))this.end("away");
       me.stage="city";
       me.frame={type:"drive",place:"city",pose:p};
       peer?.send(me.frame);
     }else if(msg.type==="roadExit"){
       if(me.stage==="city"){
+        if(this.pair?.place==="city")this.end("away");
         this.stopRide();me.stage=null;me.frame=null;peer?.send({type:"left"});
       }
     }else if(msg.type==="offer"){
-      if(this.ride||Date.now()<me.next)return;
+      if(this.ride||this.call||Date.now()<me.next)return;
       const parked=p=>p?.frame?.place==="city"&&!p.frame.pose[8]&&Math.abs(p.frame.pose[3])<=1;
       const away=["home","garden","museum"].includes(peer?.frame?.place);
       if(!parked(me)||(!parked(peer)&&!away)){
@@ -106,6 +132,39 @@ export class VisitRoom {
       }
     }
   }
+  finishCall(reason){
+    if(!this.call)return;
+    clearTimeout(this.callTimer);
+    this.call=null;
+    this.broadcast({type:"callEnd",reason});
+  }
+  rendezvous(role,msg){
+    const host=this.players.get(role),other=this.players.get(role==="arina"?"vanik":"arina");
+    if(msg.type==="call"){
+      if(this.call||this.ride||this.pair||Date.now()<host.next)return;
+      const here=host.frame;
+      if(!other?.frame||!here)return host.send({type:"unavailable"});
+      // Use the existing passenger flow for a driver. Pedestrians meet on foot.
+      if(here.place==="city"&&!here.pose[8])return this.drive(role,{type:"offer"});
+      host.next=Date.now()+2000;
+      const hall=here.place==="museum"?here.pose[0]:null;
+      const roses=hall!==null&&here.pose[2]<-49.5;
+      this.call={type:"call",from:role,id:++this.serial,place:here.place,hall,roses};
+      this.broadcast(this.call);
+      this.callTimer=setTimeout(()=>this.finishCall("timeout"),30000);
+      return;
+    }
+    const call=this.call;
+    if(!call||call.id!==msg.id)return;
+    if(msg.type==="callCancel")return this.finishCall("cancel");
+    if(role===call.from||msg.type!=="come")return;
+    const frame=other?.frame;
+    if(frame?.place!==call.place||
+      (call.place==="museum"&&(frame.pose[0]!==call.hall||(frame.pose[2]<-49.5)!==call.roses))||
+      (call.place==="city"&&!frame.pose[8]))return this.finishCall("moved");
+    host.send({type:"arrive",id:call.id,place:frame.place,pose:frame.pose});
+    this.finishCall("accepted");
+  }
   stopRide(){
     if(!this.ride)return;
     if(this.ride.type==="aboard"){
@@ -130,6 +189,7 @@ export class VisitRoom {
       clearTimeout(timeout);
       done=true;
       if(this.players.get(role)?.socket===socket){
+        this.finishCall("left");
         this.players.delete(role);
         this.stopRide();
         this.end('away');
@@ -162,8 +222,10 @@ export class VisitRoom {
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
         this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
-        send({type:"joined",role,reactions:true,driving:true,crossScene:true,...this.lights});
+        send({type:"joined",role,reactions:true,driving:true,crossScene:true,calls:true,...this.lights});
         if(other()?.frame)send(other().frame);
+      }else if(["call","come","callCancel"].includes(msg.type)){
+        this.rendezvous(role,msg);
       }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){
         this.drive(role,msg);
       }else if(msg.type==="museum"){
@@ -174,12 +236,14 @@ export class VisitRoom {
           p[2]<-73||p[2]>5||Math.abs(p[3])>Math.PI+.001)return;
         if(this.ride?.type==="aboard"&&this.ride.driver!==role)return;
         if(last?.place==="city")this.stopRide();
-        this.end("away");
+        if(this.pair&&(this.pair.place!=="museum"||!last||p[0]!==last.pose[0]||
+          (p[2]<-49.5)!==(last.pose[2]<-49.5)))this.end("away");
         this.players.get(role).stage="museum";
         last={type:"museum",place:"museum",pose:p};
         other()?.send(last);
       }else if(msg.type==="museumExit"){
         if(last?.place==="museum"){
+          if(this.pair?.place==="museum")this.end("away");
           last=null;
           this.players.get(role).stage=null;
           other()?.send({type:"left"});
@@ -200,7 +264,7 @@ export class VisitRoom {
         player.stage=["home","garden"].includes(msg.place)?msg.place:null;
         if(this.pair&&player.stage!==this.pair.place)this.end("away");
       }else if(["react","cancel","reply"].includes(msg.type)){
-        this.react(role,msg);
+        if(!this.call)this.react(role,msg);
       }else if(msg.type==="light"&&["night","lamps"].includes(msg.key)&&typeof msg.value==="boolean"){
         this.lights[msg.key]=msg.value;
         const update={type:"light",...this.lights};
