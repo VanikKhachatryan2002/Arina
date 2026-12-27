@@ -2,6 +2,9 @@ import {GALLERY_BENCHES} from "./museum-navigation.mjs";
 
 // Durations in seconds, shared by the room and the two renderers.
 export const reactions={
+  heart: {icon:"🫶",label:"Сердце для тебя",duration:4.6},
+  hands: {icon:"🤝",label:"Взяться за руки",invite:"хочет взять тебя за руку",duration:8},
+  tender:{icon:"💕",label:"Прижаться нежно",invite:"хочет нежно прижаться к тебе",duration:10},
   wave:  {icon:"👋",label:"Помахать",duration:3},
   laugh: {icon:"😄",label:"Рассмеяться",duration:3.2},
   air:   {icon:"💌",label:"Воздушный поцелуй",duration:3.6},
@@ -35,4 +38,8 @@ export function meeting(a,v,place){
   const sign=v[0]<=a[0]?-1:1;
   const distance=Math.max(Math.hypot(v[0]-x-sign*.59,v[2]-z),Math.hypot(a[0]-x+sign*.59,a[2]-z));
   return {x,z,sign,approach:Math.min(9,.85+distance/(garden?1.9:1.42))};
+}
+
+export function canRest(name){
+  return ["air","wave","heart","hands","hug","kiss","tender"].includes(name);
 }

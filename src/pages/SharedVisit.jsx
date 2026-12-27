@@ -22,10 +22,21 @@ export function useVisit(active){
   const [peerGarden,setPeerGarden]=useState(false);
   const [calls,allowCalls]=useState(false),[call,setCall]=useState(null);
   const [arrival,arrive]=useState(null);
+  const [sharedHome,shareHome]=useState(false),[activity,setActivity]=useState(null);
+  const [drink,setDrink]=useState(null);
+  const frost=useRef({points:[],listeners:new Set()}).current;
+  function paint(points){
+    if(!points.length)frost.points=[];
+    frost.points.push(...points);
+    const overflow=frost.points.length-16384;
+    if(overflow>0)frost.points.splice(0,overflow);
+    for(const draw of frost.listeners)draw(overflow>0?null:points);
+  }
   const timers=useRef({});
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
+    shareHome(false);setActivity(null);setDrink(null);paint([]);
     allowCalls(false);setCall(null);arrive(null);
     setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
     setPair(null);setSolo({});tell("");enable(false);
@@ -75,6 +86,7 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
+        shareHome(!!msg.sharedHome);setActivity(msg.activity||null);setDrink(msg.drink||null);paint([]);
         enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);allowCalls(!!msg.calls);
         select(msg.role);report("");
       }
@@ -87,6 +99,9 @@ export function useVisit(active){
         if(msg.reason==="moved")message("Место встречи изменилось. Позови ещё раз.");
       }
       if(msg.type==="arrive")arrive(msg);
+      if(msg.type==="frost")paint(msg.points);
+      if(msg.type==="drink")setDrink(msg.value);
+      if(msg.type==="activity")setActivity(msg.value);
       if(msg.type==="solo")play(msg);
       if(msg.type==="unavailable")message("Сейчас не получится. Попробуйте, когда оба будете на прогулке.");
       if(msg.type==="invite"||msg.type==="together"){
@@ -117,7 +132,7 @@ export function useVisit(active){
           if(previous?.place!=="museum"||(previous.pose[2]<-49.5)!==(msg.pose[2]<-49.5))setPeerGarden(msg.pose[2]<-49.5);
         }
       }
-      if(msg.type==="left"){peer.current=null;setPeerHall(null);setPeerGarden(false);locate(null);}
+      if(msg.type==="left"){setActivity(null);peer.current=null;setPeerHall(null);setPeerGarden(false);locate(null);}
     };
     ws.onclose=e=>{
       clearTimeout(timeout);
@@ -133,7 +148,10 @@ export function useVisit(active){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
+  return {sharedHome,activity,drink,frost,
+    make:value=>sharedHome?send({type:"drink",value}):setDrink(value),
+    draw:points=>sharedHome?send({type:"frost",points}):paint(points),
+    calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
 }
 
 function meetingName({place,hall,roses}){

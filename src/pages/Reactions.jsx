@@ -3,7 +3,7 @@ import {useFrame} from "@react-three/fiber";
 import * as THREE from "three";
 import {timing} from "./paired-motion.mjs";
 
-const {sin,cos,PI}=Math;
+const {sin,cos}=Math;
 const {smoothstep,lerp}=THREE.MathUtils;
 
 // Solve a two-link arm in the torso's coordinate system. Elbows bend
@@ -60,7 +60,38 @@ export function gesture(cue,rig,body,male,still,control){
     body.rotation.x+=angle*w;
     for(const {upper} of limbs.slice(0,2))upper.rotation.x-=angle*w;
   }
-  if(!cue.stage){
+  const resting=cue.stage?.rest||control.seat>.1||control.actor?.rotation.x>.4;
+  if(cue.stage?.rest){
+    // Both rigs face the same way. Keep their hips on the cushions and
+    // reach with the inside hands, including when the root is reclined.
+    const side=male?-1:1,inside=male?2:3;
+    const bed=cue.stage.rest==="bed",holding=cue.name==="hands";
+    const kiss=cue.name==="kiss",snuggle=cue.name==="tender";
+    const sway=still?0:.014*sin(t*2);
+    const offset=holding?0:bed?.136:.066;
+    body.position.x=-side*offset*w;
+    body.rotation.z=-side*(holding?.035:(kiss?.205:.14)+sway)*w;
+    body.rotation.y+=side*(holding?.08:kiss?.68:.215)*w;
+    if(!bed){
+      // Counter the torso turn so both pairs of knees stay over their own feet.
+      inverse.copy(body.quaternion).invert().multiply(upperQ.set(0,1,0,0));
+      for(const leg of [limbs[0],limbs[1]])leg.upper.quaternion.premultiply(inverse);
+    }
+    neck.rotation.y=side*(kiss?.82:holding?.29:.38)*w;
+    neck.rotation.z=-side*(snuggle?.19:.055)*w;
+    neck.rotation.x+=(kiss&&male?.16:.04)*w;
+    if(holding)hand(inside,bed?.37:.303,bed?.12:.09,bed?.205:.33);
+    else{
+      hand(inside,.37,male?.36:.21,male?-.145:.205,w,.3,-1);
+      hand(male?3:2,kiss?-.18:-.067,kiss?.42:snuggle?.32:.22,.26);
+      if(kiss||snuggle){
+        neck.userData.eyesClosed=w;
+        if(blink)blink.value=Math.max(blink.value,w);
+      }
+    }
+    return;
+  }
+  if(!cue.stage&&!resting){
     // Face the other walker, or the viewer when alone.
     const actor=control.actor;
     if(actor){
@@ -72,6 +103,23 @@ export function gesture(cue,rig,body,male,still,control){
     }
   }
   switch(cue.name){
+    case "heart":
+      for(const i of [2,3])hand(i,.059,.424+.024*swing,.315);
+      neck.rotation.z=.125*w;
+      break;
+    case "hands":
+      for(const i of [2,3])hand(i,.213,.215+.027*swing,.375);
+      neck.rotation.x+=(male?.13:-.08)*w;
+      break;
+    case "tender":
+      lean(.086+.009*swing);
+      for(const i of [2,3])hand(i,.105,male?.392:.512,.431,w,1,.2);
+      body.position.x=.083*w;
+      neck.rotation.y+=.28*w;
+      neck.rotation.z=-.23*w;
+      neck.userData.eyesClosed=w;
+      if(blink)blink.value=Math.max(blink.value,w);
+      break;
     case "wave":
       hand(2,.445+.102*swing,.771+.025*bounce,.17,w,.45,-1);
       neck.rotation.z=.085*w;
@@ -165,7 +213,7 @@ export function ReactionEffect({cue,male,still}){
   },[]);
   const rose=cue.name==="rose",air=cue.name==="air";
   const giving=cue.from===(male?"vanik":"arina");
-  useFrame(()=>{
+  useFrame(({camera})=>{
     const g=ref.current;
     if(!g)return;
     const {t,weight}=timing(cue);
@@ -178,14 +226,15 @@ export function ReactionEffect({cue,male,still}){
       g.children.forEach((h,i)=>{
         const f=THREE.MathUtils.clamp((t-(air?1.13:1.38)-i*.29)/1.46,0,1);
         h.position.set((i-1)*.105,.83+f*(still ? .12:.39),air ? .31+.76*f:.11);
-        h.rotation.y=-PI/2+f*.35;
-        if(air)h.rotation.y=.2;
-        h.scale.setScalar((.043+i*.009)*sin(PI*f));
+        if(cue.name==="heart")h.position.set((i-1)*.08,.47+.38*f,.41);
+        if(cue.stage?.rest)h.position.set((male?-1:1)*.19+(i-1)*.08,.96+f*.23,.27+.25*f);
+        h.quaternion.copy(h.parent.getWorldQuaternion(inverse).invert()).multiply(camera.quaternion);
+        h.scale.setScalar((.043+i*.009)*sin(Math.PI*f));
       });
     }
   });
   if(rose)return <group ref={ref}>{giving&&<Rose/>}</group>;
-  if(!giving||(!air&&cue.name!=="kiss"&&cue.name!=="hug"))return null;
+  if(!giving||!["heart","tender","hands","kiss","hug","air"].includes(cue.name))return null;
   return <group ref={ref}>{[0,1,2].map(i=><mesh key={i}>
     <shapeGeometry args={[heart]}/><meshBasicMaterial side={THREE.DoubleSide} color={i===1?"#ff759d":"#ffb3c2"}/>
   </mesh>)}</group>;

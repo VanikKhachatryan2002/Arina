@@ -3,7 +3,7 @@ import {routeTo} from "./cottage-navigation.mjs";
 import {reactions} from "./reactions.mjs";
 
 const {smoothstep,lerp}=MathUtils;
-const gap={kiss:.36,hug:.33,waltz:.57,rose:.83};
+const gap={hands:.74,tender:.34,kiss:.36,hug:.33,waltz:.57,rose:.83};
 const look=new Vector3(),target=new Vector3(),direction=new Vector3();
 
 export function timing(cue,now=performance.now()){
@@ -34,6 +34,7 @@ function approachPath(cue,male,side){
 // playback only the local actor updates navigation and the camera.
 export function together(cue,actor,c,male,camera,still){
   const {stage,name}=cue;
+  if(stage.rest)return;
   const side=male?stage.sign:-stage.sign;
   if(c.choreo?.cue!==cue){
     c.choreo={...approachPath(cue,male,side),cue};

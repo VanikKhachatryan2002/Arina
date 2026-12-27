@@ -1,19 +1,20 @@
 import React,{useEffect,useRef} from "react";
-import {reactions} from "./reactions.mjs";
+import {canRest,reactions} from "./reactions.mjs";
 
-export default function Emotions({visit,place,stop}){
+export default function Emotions({visit,place,stop,rest=null}){
   const {role,emotes,send,pair,solo,notice,perform}=visit;
   const menu=useRef();
   const same=role&&visit.place===place&&emotes&&!visit.call&&!visit.ride&&
     (place!=="city"||visit.peer.current?.pose[8]===1)&&
     (place!=="museum"||(visit.peerHall===visit.room&&visit.peerGarden===visit.roses));
+  const matched=place!=="home"||(!rest&&!visit.activity)||(rest&&visit.activity===rest);
   const pending=pair?.type==="invite",incoming=pending&&role!==pair.from;
   const self=role||"arina";
   useEffect(()=>{
     if(!emotes||!role||place==="city"||place==="museum")return;
-    send({type:"stage",place});
+    send({type:"stage",place,rest});
     return ()=>send({type:"stage",place:null});
-  },[role,place,emotes,send]);
+  },[role,place,emotes,send,rest]);
   useEffect(()=>{
     if(!pair)return;
     menu.current?.close();
@@ -28,6 +29,7 @@ export default function Emotions({visit,place,stop}){
   }
   const hint=!role?"Войдите в «Прогулку вдвоём», чтобы пригласить друг друга.":
     !emotes?"На сервере пока доступны только одиночные эмоции.":
+    !matched?"Сядьте рядом на диване или прилягте вместе на кровать.":
     !same?"Подойдите друг к другу в одном месте. В Ереване оба должны выйти из машины.":"Для действий вдвоём нужно согласие обоих.";
   return <>
     {!pair&&<button className="emote-open" onClick={()=>{
@@ -39,8 +41,9 @@ export default function Emotions({visit,place,stop}){
       {[false,true].map(shared=><React.Fragment key={String(shared)}>
         {shared&&<h3>Вдвоём</h3>}
         <div className="emote-grid">
-          {Object.entries(reactions).filter(([,r])=>!!r.invite===shared).map(([name,r])=>
-            <button key={name} disabled={!!solo[self]||(shared&&!same)} onClick={()=>choose(name)}>
+          {Object.entries(reactions).filter(([name,r])=>!!r.invite===shared&&(!rest||canRest(name))&&
+            (!role||visit.sharedHome||!["heart","hands","tender"].includes(name))).map(([name,r])=>
+            <button key={name} disabled={!!solo[self]||(shared&&(!same||!matched))} onClick={()=>choose(name)}>
               <span aria-hidden="true">{r.icon}</span>{r.label}
             </button>)}
         </div>

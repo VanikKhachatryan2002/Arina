@@ -296,3 +296,45 @@ test("a passenger and driver can send air kisses only during their shared ride",
   a.send({type:"react",name:"air"});
   assert.equal(v.messages.at(-1).type,"rideEnd");
 });
+
+for(const rest of ["sofa","bed"]){
+  test(rest+" gestures stay in place, require agreement and end on standing",t=>{
+    const {a,v}=visitors(t);
+    const sit={type:"stage",place:"home",rest};
+    a.send(sit);
+    v.send({type:"react",name:"hug"});
+    assert.equal(v.messages.at(-1).type,"unavailable");
+    v.send(sit);
+    a.send({type:"react",name:"waltz"});
+    assert.ok(!v.messages.some(m=>m.type==="invite"));
+    a.send({type:"react",name:"tender"});
+    const invite=v.messages.at(-1);
+    assert.equal(invite.type,"invite");
+    v.send({type:"reply",accept:true,id:invite.id});
+    assert.deepEqual(a.messages.at(-1).stage,{rest,approach:0});
+    a.send({type:"stage",place:"home"});
+    assert.equal(v.messages.at(-1).reason,"away");
+  });
+}
+
+test("window and drinks use validated room state and disappear when both leave",t=>{
+  const join=setup(t),a=join("arina","alpha");
+  a.send({type:"pose",pose:Array(14).fill(0),place:"home"});
+  a.send({type:"activity",value:"kitchen"});
+  a.send({type:"drink",value:"tea"});
+  a.send({type:"activity",value:"window"});
+  const line={type:"frost",points:[22,30,55,42]};
+  a.send(line);
+  a.send({type:"frost",points:[0,0,987,644]});
+  const v=join("vanik","beta");
+  assert.equal(v.messages[0].drink,"tea");
+  assert.equal(v.messages[0].activity,"window");
+  assert.deepEqual(v.messages.filter(m=>m.type==="frost"),[line]);
+  a.send({type:"frost",points:[]});
+  assert.deepEqual(v.messages.at(-1),{type:"frost",points:[]});
+  a.send(line);
+  a.end();v.end();
+  const again=join("arina","alpha");
+  assert.equal(again.messages[0].drink,null);
+  assert.equal(again.messages.length,1);
+});

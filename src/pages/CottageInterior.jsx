@@ -1,3 +1,4 @@
+import {WindowArt} from "./Frost.jsx";
 import React,{useEffect,useMemo,useRef} from "react";
 import {useFrame,useLoader} from "@react-three/fiber";
 import * as THREE from "three";
@@ -73,7 +74,7 @@ function Stove({brick,still}){
   </group>;
 }
 
-function Glass({forest,night,still}){
+function Glass({forest,night,still,frost}){
   const flakes=useRef(),drapes=useRef();
   const snow=useMemo(()=>Float32Array.from({length:2400},(_,i)=>Math.random()*[9,7,2][i%3]-[4.5,0,0][i%3]),[]);
   useFrame(({clock})=>{
@@ -95,6 +96,7 @@ function Glass({forest,night,still}){
       <planeGeometry args={[5.8,4.28]}/>
       <meshBasicMaterial map={forest} color={night?"#779ce4":"#ffffff"}/>
     </mesh>
+    <WindowArt frost={frost}/>
     <points ref={flakes} position={[0,0,.01]} scale={[.63,1,.04]}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[snow,3]}/></bufferGeometry>
       <pointsMaterial size={.022} color="#ffffff" transparent opacity={.83}/>
@@ -202,7 +204,7 @@ function FurnitureSet({knit,oak,lamps}){
   </>;
 }
 
-export default function CottageInterior({night,lamps,drink,still}){
+export default function CottageInterior({night,lamps,drink,still,frost}){
   const images=useLoader(THREE.TextureLoader,["cottage/planks.jpg","cottage/hearth.jpg","cottage/knit.jpg","garden/forest.jpg","garden/oak.jpg"].map(n=>base+n));
   const maps=useMemo(()=>images.map((img,i)=>{
     const map=img.clone();
@@ -235,7 +237,7 @@ export default function CottageInterior({night,lamps,drink,still}){
     <Box p={[-3.46,.009,-2.3]} s={[4.24,.017,3.68]} map={knit} c="#a13d43"/>
     <Box p={[3.93,.009,-3.18]} s={[3.43,.016,2.99]} map={knit} c="#618185"/>
     <Box p={[.59,4.05,-5.54]} s={[5.72,.3,.22]} map={oak}/>
-    <Glass {...{forest,night,still}}/>
+    <Glass {...{forest,night,still,frost}}/>
     <Stove {...{brick,still}}/>
     <Kitchen {...{oak,drink,still}}/>
     <FurnitureSet {...{knit,oak,lamps}}/>

@@ -1,4 +1,4 @@
-import {meeting,reactions} from "./src/pages/reactions.mjs";
+import {canRest,meeting,reactions} from "./src/pages/reactions.mjs";
 
 // One ephemeral room. Access codes never enter URLs, saved state or broadcasts.
 export class VisitRoom {
@@ -7,6 +7,8 @@ export class VisitRoom {
     this.players=new Map();
     this.serial=0;
     this.failures=new Map();
+    this.frost=[];
+    this.drink=null;
     this.lights={night:true,lamps:true};
   }
   broadcast(event){
@@ -45,6 +47,8 @@ export class VisitRoom {
       if(place==="museum")return [pose[1],0,pose[2],pose[3]];
       return pose.slice(0,4);
     }
+    const rest=place==="home"?me.rest:null;
+    const compatible=name=>place!=="home"||(!rest&&!peer?.rest)||(rest&&rest===peer?.rest&&canRest(name));
     const pair=this.pair;
     if(msg.type==="cancel"){
       if(pair&&msg.id===pair.id)this.end("cancel");
@@ -53,10 +57,10 @@ export class VisitRoom {
     if(msg.type==="reply"){
       if(pair?.type!=="invite"||msg.id!==pair.id||role===pair.from)return;
       if(msg.accept!==true)return this.end("decline");
-      if(!ready(me)||!ready(peer))return this.end("away");
+      if(!ready(me)||!ready(peer)||!compatible(pair.name))return this.end("away");
       const a=actor(this.players.get("arina"));
       const v=actor(this.players.get("vanik"));
-      const stage=meeting(a,v,place);
+      const stage=rest?{rest,approach:0}:meeting(a,v,place);
       if(!stage)return this.end("distance");
       this.schedule({...pair,type:"together",stage,a,v},stage.approach+reactions[pair.name].duration+.25);
       return;
@@ -71,15 +75,15 @@ export class VisitRoom {
       }
       return;
     }
-    if(!ready(me))return;
+    if(!ready(me)||(rest&&!canRest(name)))return;
     const def=reactions[name];
     me.next=Date.now()+900;
     const event={id:++this.serial,name,from:role,place};
     if(!def.invite){
       me.next=Date.now()+def.duration*1000-150;
       me.send({...event,type:"solo"});
-      if(ready(peer))peer.send({...event,type:"solo"});
-    }else if(ready(peer)){
+      if(ready(peer)&&(!peer.rest||canRest(name)))peer.send({...event,type:"solo"});
+    }else if(ready(peer)&&compatible(name)){
       if(!meeting(actor(me),actor(peer),place))return me.send({type:"end",id:event.id,reason:"distance"});
       this.schedule({...event,type:"invite"},18);
     }else me.send({type:"unavailable"});
@@ -194,7 +198,11 @@ export class VisitRoom {
         this.stopRide();
         this.end('away');
         other()?.send({type:"left"});
-        if(!this.players.size)this.lights={night:true,lamps:true};
+        if(!this.players.size){
+          this.lights={night:true,lamps:true};
+          this.frost=[];
+          this.drink=null;
+        }
       }
     };
     const close=code=>{finish();socket.close(code)};
@@ -222,12 +230,34 @@ export class VisitRoom {
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
         this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
-        send({type:"joined",role,reactions:true,driving:true,crossScene:true,calls:true,...this.lights});
+        send({type:"joined",role,reactions:true,driving:true,crossScene:true,calls:true,sharedHome:true,drink:this.drink,activity:other()?.activity||null,...this.lights});
+        for(let i=0;i<this.frost.length;i+=256)send({type:"frost",points:this.frost.slice(i,i+256)});
         if(other()?.frame)send(other().frame);
       }else if(["call","come","callCancel"].includes(msg.type)){
         this.rendezvous(role,msg);
       }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){
         this.drive(role,msg);
+      }else if(msg.type==="activity"){
+        const player=this.players.get(role);
+        player.activity=["window","sofa","bed","book","kitchen","gift"].includes(msg.value)?msg.value:null;
+        other()?.send({type:"activity",value:player.activity});
+      }else if(msg.type==="drink"||msg.type==="frost"){
+        const player=this.players.get(role);
+        if(player.frame?.place!=="home")return;
+        if(msg.type==="drink"){
+          if(player.activity!=="kitchen"||!["tea","cocoa"].includes(msg.value))return;
+          this.drink=msg.value;
+          this.broadcast({type:"drink",value:this.drink});
+        }else if(player.activity==="window"){
+          const p=msg.points;
+          if(!Array.isArray(p)||p.length%4||p.length>96||
+            !p.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=(i%2?600:960)))return;
+          if(!p.length)this.frost=[];
+          this.frost.push(...p);
+          // Bound history and keep both views in sync when old segments expire.
+          if(this.frost.length>16384)this.frost.splice(0,this.frost.length-16384);
+          this.broadcast({type:"frost",points:p});
+        }
       }else if(msg.type==="museum"){
         // Only room number and camera transform are shared. No album content.
         const p=msg.pose;
@@ -262,6 +292,9 @@ export class VisitRoom {
         if(player.stage==='city'&&this.ride?.type==="aboard"&&this.ride.driver!==role)return;
         if(player.stage==='city')this.stopRide();
         player.stage=["home","garden"].includes(msg.place)?msg.place:null;
+        const rest=player.stage==="home"&&["sofa","bed"].includes(msg.rest)?msg.rest:null;
+        if(this.pair&&(player.rest??null)!==rest)this.end("away");
+        player.rest=rest;
         if(this.pair&&player.stage!==this.pair.place)this.end("away");
       }else if(["react","cancel","reply"].includes(msg.type)){
         if(!this.call)this.react(role,msg);

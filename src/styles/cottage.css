@@ -32,3 +32,10 @@
   .quiet p,.frost p {font-size:15px;margin-bottom:4px}
   .walk .frost canvas {width:min(85vw,89dvh)}
 }
+
+.cottage.walk:has(.quiet) .emote-open {
+  left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:max(14px,env(safe-area-inset-top))
+}
+.cottage .guide .join-rest {display:block;margin:5px auto;pointer-events:auto;background:#60374e}
+.cottage .quiet button {pointer-events:auto}
+.cottage.walk:has(.quiet) .emote-notice{bottom:26%}

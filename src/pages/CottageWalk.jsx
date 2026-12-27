@@ -1,3 +1,4 @@
+import Frost from "./Frost.jsx";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as THREE from "three";
@@ -122,17 +123,19 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
     const r=Math.min(radius,limit(c.x,sin,6.18),limit(c.z,cos,5.34));
     let view=[c.x+r*sin,Math.min(3.72,2.15+c.pitch+(radius-r)*.57),c.z+r*cos];
     let look=[c.x,1.11,c.z];
-    if(sit){view=[-1.35,1.59,-3.86];look=[-3.48,.96,-1.41];}
-    if(lie){view=camera.aspect<.85?[3.96,3.77,2.63]:[1.84,3.25,3.27];look=[4.36,.8,3.69];}
+    if(sit){view=[-3.83,1.53,-3.39];look=[-3.96,1.03,-1.39];}
+    if(lie){view=[4.02,3.72,3.34];look=[4.02,.88,3.86];}
     if(reading){view=[3.22,1.55,-.72];look=[4.72,1,-3.4];}
-    if(mode==="kitchen"){view=[-4.08,1.66,1.6];look=[-5.88,1.23,2.2];}
+    if(mode==="kitchen"){view=[-5.04,1.62,1.88];look=[-5.65,1.23,2.15];}
+    if(mode==="window"){actor.rotation.y=0;actor.position.x=vanik?-.02:.93;}
+    if(mode==="kitchen"){actor.rotation.y=Math.PI/2;actor.position.z=vanik?1.8:2.5;}
     if(!mode&&visit.place==="home"&&visit.peer.current&&camera.aspect<.85){
       // Keep nearby companions in frame in portrait without moving through walls.
       const offset=clamp((visit.peer.current.pose[0]-c.x)*.5,-.45,.45);
       look[0]+=offset;
     }
     const wide=visit.place==="home"&&camera.aspect<.85&&!mode;
-    const fov=wide?Math.min(94,59+(.85-camera.aspect)*76):59;
+    const fov=(sit||lie)&&camera.aspect<.72?76:wide?Math.min(94,59+(.85-camera.aspect)*76):59;
     if(Math.abs(camera.fov-fov)>.01){
       camera.fov=damp(camera.fov,fov,9,dt);
       camera.updateProjectionMatrix();
@@ -154,34 +157,8 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
   </>;
 }
 
-function Frost({close}){
-  const canvas=useRef(),active=useRef();
-  function reset(){
-    const ctx=canvas.current.getContext("2d");
-    ctx.globalCompositeOperation="source-over";
-    ctx.fillStyle="#e0f4ffe0";ctx.clearRect(0,0,960,600);ctx.fillRect(0,0,960,600);
-    ctx.globalCompositeOperation="destination-out";ctx.lineCap="round";ctx.lineWidth=23;
-  }
-  useEffect(reset,[]);
-  function draw(e){
-    if(active.current!==e.pointerId)return;
-    const bounds=e.currentTarget.getBoundingClientRect(),ctx=canvas.current.getContext("2d");
-    const x=(e.clientX-bounds.x)*960/bounds.width,y=(e.clientY-bounds.y)*600/bounds.height;
-    if(e.type==="pointerdown"){ctx.beginPath();ctx.moveTo(x,y);}
-    ctx.lineTo(x,y);ctx.stroke();
-  }
-  return <section className="frost">
-    <p>Нарисуй что-нибудь на запотевшем стекле</p>
-    <canvas width="960" height="600" ref={canvas} aria-label="Запотевшее стекло"
-      style={{backgroundImage:"url("+import.meta.env.BASE_URL+"assets/garden/forest.jpg)"}}
-      onPointerDown={e=>{active.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);draw(e);}}
-      onPointerMove={draw} onLostPointerCapture={()=>active.current=null}/>
-    <div><button onClick={reset}>Стереть</button><button onClick={close}>Готово</button></div>
-  </section>;
-}
-
 export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive,openCard,card}){
-  const {vanik,night,lamps,light}=visit;
+  const {vanik,night,lamps,light,drink,make,frost}=visit;
   const partner=visit.meeting?.place==="home"?visit.meeting.pose:null;
   const spot=useState(()=>{
     if(partner){
@@ -197,7 +174,15 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     destination:new THREE.Vector3()}).current;
   const [mode,setMode]=useState(null),[near,onNear]=useState(null);
   const [sound,mute]=useState(false);
-  const [drink,make]=useState(null),[purr,pet]=useState(false),[target,travel]=useState(null);
+  const activity=card!==null&&mode!=="book"?"gift":mode==="menu"?null:mode;
+  const rest=mode==="bed"||mode==="sofa"?mode:null;
+  const joinLabel={window:"Рисовать вместе",bed:"Прилечь рядом",sofa:"Сесть рядом"};
+  const nearbyPartner=visit.place==="home"&&visit.sharedHome?visit.activity:null;
+  useEffect(()=>{
+    if(visit.sharedHome)visit.send({type:"activity",value:activity});
+  },[visit.sharedHome,visit.send,activity]);
+  useEffect(()=>()=>visit.send({type:"activity",value:null}),[visit.send]);
+  const [purr,pet]=useState(false),[target,travel]=useState(null);
   const knob=useRef(),pointer=useRef(),drag=useRef(),audio=useRef(),timer=useRef();
   const stop=useCallback(()=>{
     c.keys.clear();c.stick={x:0,y:0};pointer.current=null;drag.current=null;
@@ -259,7 +244,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     }} onLostPointerCapture={()=>drag.current=null}>
       <Canvas camera={{position:[0,2.4,5.1],fov:59,near:.035,far:40}} dpr={[1,1.35]}
         shadows={matchMedia("(pointer:coarse)").matches?false:"percentage"}>
-        <CottageInterior {...{night,lamps,drink,still}}/>
+        <CottageInterior {...{night,lamps,drink,still,frost}}/>
         <VisitPlayers visit={visit} c={c} home still={still}/>
         <Residents {...{visit,vanik,c,still,mode:card!==null&&!resting?"card":mode,ready,onReady,onNear,onAction,onCat:petCat}}/>
       </Canvas>
@@ -274,7 +259,11 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
         </div>
         <div className="guide" role="status">{purr?(vanik?"Пёс виляет хвостом!":"Мур-р-р…"):target?stops[target][0]:
           <><strong>Твой уютный дом</strong><br/><span>Выбери «Куда пойти?» или подойди поближе</span></>}
-          <VisitButton visit={visit}/></div>
+          <VisitButton visit={visit}/>
+          {!target&&joinLabel[nearbyPartner]&&<button className="join-rest" onClick={()=>go(nearbyPartner)}>{joinLabel[nearbyPartner]}</button>}
+          {nearbyPartner==="kitchen"&&<span>На кухне {drink==="tea"?"чай":drink?"какао":"готовят напиток"}</span>}
+          {nearbyPartner==="book"&&<span>Читает письмо</span>}
+          {nearbyPartner==="gift"&&<span>Открывает подарок</span>}</div>
         <div className="stick" onPointerDown={e=>{
           if(pointer.current!=null)return;
           travel(null);c.path=[];pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);steer(e);
@@ -282,20 +271,21 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
           c.stick={x:0,y:0};pointer.current=null;if(knob.current)knob.current.style.transform="";
         }}><div ref={knob}>✧</div></div>
         <RunToggle control={c}/>
-        <Emotions visit={visit} place="home" stop={()=>{stop();c.path=[];travel(null)}}/>
         <div className="home-actions">
           <button onClick={petCat} aria-label={vanik?"Погладить пса":"Позвать и погладить котика"}>🐾 {vanik?"Пёс":"Котик"}</button>
           <button onClick={()=>{stop();c.path=[];travel(null);setMode("menu")}}>Куда пойти?</button>
           {near&&!target&&<button className="primary" onClick={()=>go(near)}>{stops[near][0]}</button>}
         </div>
       </>}
+      {(!mode||rest)&&(!rest||!visit.role||visit.sharedHome)&&
+        <Emotions visit={visit} place="home" rest={rest} stop={()=>{stop();c.path=[];travel(null)}}/>}
       {mode==="menu"&&<div className="cottage-menu">
         <h2>Куда пойти?</h2>
         {Object.entries(stops).map(([key,[title]])=><button key={key} onClick={()=>go(key)}>{title}</button>)}
         <button onClick={drive}>Поездка по Еревану</button>
         <button onClick={close}>Закрыть</button>
       </div>}
-      {resting&&<div className="quiet">
+      {resting&&!visit.pair&&<div className="quiet">
         <p>{vanik?"Ваник":"Арина"}, здесь можно просто отдохнуть.<br/>Никуда не нужно спешить. Побудь здесь столько, сколько захочешь. 🤍</p>
         <button onClick={close}>Встать</button>
         <button onClick={petCat}>{vanik?(purr?"Пёс радуется!":"Погладить пса"):purr?"Мур-р-р…":"Погладить котика"}</button>
@@ -306,7 +296,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
         <button onClick={()=>make("tea")}>Чай</button>
         <button onClick={close}>Готово</button>
       </div>}
-      {mode==="window"&&<Frost close={close}/>}
+      {mode==="window"&&<Frost visit={visit} close={close}/>}
     </>}
   </section>;
 }
