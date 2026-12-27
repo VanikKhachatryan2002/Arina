@@ -11,7 +11,7 @@ const landmarks=new Map([
   [31623413,{style:"gallery",height:22,color:"#e5c5a3"}],
   [31854855,{style:"hotel",height:23,color:"#da997d"}],
   [31624091,{style:"ministry",height:23}],
-  [482593803,{style:"government",height:20}],
+  [482593803,{style:"government",height:20,color:"#d39a73"}],
 ]);
 const tuff=["#d49a86","#b86a58","#dca996","#be806c","#705957","#e2be99"];
 const trim="#f6cda5",basalt="#504342";
@@ -98,6 +98,13 @@ function frontage(city,w){
       const display=shop&&(j+id)%3!==0;
       if(grand&&arcade){
         const py=ground*.555,r=width*.304;
+        if(id===31664493||id===482593803){
+          city.box(city.flood,...point(u,h-.57,.77),width,.155,.09,yaw,"white",195);
+          for(let k=0;k<10;k++){
+            const drop=.14+.29*(.5+.5*Math.sin((u+k)*43));
+            city.box(city.flood,...point(l+width*(k+.5)/10,h-.6-drop*.5,.77),.053,drop,.055,yaw,"white",195);
+          }
+        }
         // Narrow continuous reveal lighting is drawn in a single batch.
         for(let t=0;t<16;t++){
           const q=(k,v)=>point(u+Math.cos(k*Math.PI/16)*v,py+Math.sin(k*Math.PI/16)*v,.34);

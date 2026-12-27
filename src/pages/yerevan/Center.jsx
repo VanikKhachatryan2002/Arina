@@ -60,7 +60,9 @@ function Fountain({phase,still}){
     const m=jets.current,transform=new T.Object3D();
     for(let i=0;i<m.count;i++){
       const u=(i-15)*1.92;
-      transform.position.set(-81+u*.73,.51,69+u*.68);
+      const h=.79+.34*Math.cos(u*.6)+.73*Math.exp(-u*u*.03);
+      transform.scale.y=h;
+      transform.position.set(-81+u*.73,h*.5+.06,69+u*.68);
       transform.updateMatrix();
       m.setMatrixAt(i,transform.matrix);
       m.setColorAt(i,new T.Color(["#8ddaff","#ffe9c1","#ffaecb"][i%3]));
@@ -68,18 +70,56 @@ function Fountain({phase,still}){
     m.computeBoundingSphere();
   },[]);
   useFrame(({clock})=>{
+    pool.current.uniforms.t.value=still?0:clock.elapsedTime;
+    pool.current.uniforms.day.value=phase.current;
     jets.current.scale.y=still?3.3:2.9+1.4*Math.sin(clock.elapsedTime*1.75);
-    jets.current.material.color.setScalar(1.6-.58*phase.current);
+    jets.current.material.uniforms.t.value=pool.current.uniforms.t.value;
     jets.current.position.y=-.1;
-    pool.current.emissiveIntensity=.26*(1-phase.current);
+
   });
   return <>
     <mesh geometry={water} position={[0,.085,0]}>
-      <meshStandardMaterial ref={pool} color="#286881" emissive="#155f8e" roughness={.17} side={T.DoubleSide}/>
+      <shaderMaterial ref={pool} side={T.DoubleSide} uniforms={{t:{value:0},day:{value:-1}}}
+        vertexShader="varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
+        fragmentShader={`
+          varying vec2 p;
+          uniform float t,day;
+          void main(){
+            vec2 q=p-vec2(-81.,69.);
+            float u=dot(q,vec2(.73,.68)),v=dot(q,vec2(-.68,.73));
+            float wave=sin(v*14.+u*3.+t*2.)*.22+sin(p.x*5.-t+sin(p.y*8.+t))*.55;
+            float night=max(0.,-day);
+            float light=pow(.5+.5*cos((u+wave)*3.272),3.)*exp(-abs(v)*.19);
+            vec3 water=mix(vec3(.06,.16,.28),vec3(.32,.56,.7),max(day,0.));
+            water+=vec3(.35,.13,.04)*(1.-abs(day));
+            water+=vec3(.23,.19,.18)*wave*.32;
+            water+=mix(vec3(.29,.8,1.),vec3(1.,.41,.64),.5+.5*sin(u))*light*(.41+night);
+            gl_FragColor=vec4(water,1.);
+          }`}/>
     </mesh>
     <instancedMesh ref={jets} args={[null,null,31]}>
-      <cylinderGeometry args={[.052,.21,1,7]} />
-      <meshBasicMaterial transparent opacity={.89}/>
+      <cylinderGeometry args={[.067,.16,1,7]} />
+      <shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending} uniforms={{t:{value:0}}}
+        vertexShader={`
+          varying vec2 v;
+          varying vec3 tint;
+          uniform float t;
+          void main(){
+            v=uv;tint=instanceColor;
+            vec3 p=position;
+            float a=instanceMatrix[3].x;
+            p.y=(p.y+.5)*(.87+.13*sin(t*2.+a*.54))-.5;
+            p.x+=.055*uv.y*sin(uv.y*33.-t*5.+a);
+            gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
+          }`}
+        fragmentShader={`
+          varying vec2 v;
+          varying vec3 tint;
+          uniform float t;
+          void main(){
+            float sparkle=.72+.21*sin(v.y*65.-t*13.+v.x*8.);
+            gl_FragColor=vec4(tint+.21,sparkle*(1.-smoothstep(.62,1.,v.y)));
+          }`}/>
     </instancedMesh>
   </>;
 }

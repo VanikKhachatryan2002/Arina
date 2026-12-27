@@ -1,3 +1,4 @@
+import PlazaHoliday from "./yerevan/PlazaHoliday.jsx";
 import React,{useMemo,useRef} from "react";
 import {useFrame} from "@react-three/fiber";
 import * as T from "three";
@@ -304,6 +305,7 @@ export function NewYear({phase,still}){
       <cylinderGeometry args={[9-y*.49,9-y*.49,.13,64]}/><meshBasicMaterial color={gold}/>
     </mesh>)}
     <Star/>
+    <PlazaHoliday {...{phase,still,Lights}}/>
     <Decorations balls={tree.balls} posts={streets.posts}/>
     <lineSegments>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[streets.wires,3]}/></bufferGeometry>

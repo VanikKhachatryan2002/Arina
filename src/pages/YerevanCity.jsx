@@ -2,6 +2,7 @@ import React,{useMemo,useRef} from "react";
 import * as T from "three";
 import {useFrame} from "@react-three/fiber";
 import {roads,sample,nearest,destination,length,clamp} from "./yerevan-road.mjs";
+import Nork from "./yerevan/Nork.jsx";
 import {NewYear} from "./YerevanHoliday.jsx";
 import {Car} from "./YerevanCars.jsx";
 import {parked} from "./yerevan/buzand.mjs";
@@ -352,6 +353,7 @@ export function City({phase,c,still,quality}){
       shadow-camera-left={-68} shadow-camera-right={68} shadow-camera-top={68}
       shadow-camera-bottom={-68} shadow-camera-near={1} shadow-camera-far={285}/>
     <object3D ref={origin}/>
+    <Nork phase={phase} still={still}/>
     <Plaza/>
     {sections.map(({g,kind},i)=><mesh key={i} geometry={g} material={materials[kind]}/>)}
     {Object.entries(props).map(([shape,rows])=>rows.length?<Instances key={shape} rows={rows} shape={shape}/>:null)}
