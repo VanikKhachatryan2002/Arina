@@ -353,14 +353,18 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   function launch(){
     reset();c.speed=0;
     options.current.close();
-    const now=performance.now();
-    const joining=visit.squareSalute&&now-visit.squareSalute<11500;
-    c.salute=joining?visit.squareSalute:now;
-    c.delay=(c.salute-now)/1000;
-    visit.inviteToSquare(0);
-    if(!joining&&visit.seasonal)send({type:"festive",key:"square"});
-    showTower(4);
+    visit.inviteShow("city");
   }
+  useEffect(()=>{
+    if(visit.show?.place!=="city")return;
+    reset();c.speed=0;
+    options.current?.close();
+    park(false);
+    c.salute=visit.show.start;
+    c.delay=(c.salute-performance.now())/1000;
+    showTower(4);
+    visit.setShow(null);
+  },[visit.show]);
   function press(code){
     if(offer||passenger)return;
     c.keys[code]=true;
@@ -467,7 +471,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       </div>}
       <div className="drive-tools">
         {!offer&&!visit.pair&&<Wardrobe visit={visit} foot={foot} reset={reset}/>}
-        {!offer&&!visit.pair&&!visit.call&&<button className="square-launch" onClick={launch}>{visit.squareSalute?"✧ Смотреть вместе":"✧ Салют"}</button>}
+        {!offer&&!visit.pair&&!visit.call&&<button className="square-launch" onClick={launch}>✧ Салют</button>}
         {!foot&&<button aria-label="Сменить камеру" onClick={()=>change((view+1)%3)}>◉　{["Сзади","Сверху","Капот"][view]}</button>}
         {!ride&&hud.museum&&foot&&!hud.doorway&&<button onClick={()=>{
           c.keys={};c.guide=!c.guide;

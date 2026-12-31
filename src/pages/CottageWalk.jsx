@@ -210,10 +210,9 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     if(knob.current)knob.current.style.transform="";
   },[c]);
   const close=()=>{stop();setMode(null);};
-  const [invitation,invite]=useState(0);
-  const lastSpark=useRef(visit.spark);
+
   function watchShow(start){
-    stop();c.path=[];travel(null);invite(0);
+    stop();c.path=[];travel(null);
     c.showStart=start;c.showDelay=(start-performance.now())/1000;
     setMode("fireworks");
   }
@@ -223,13 +222,10 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     return ()=>clearTimeout(timer);
   },[mode,c]);
   useEffect(()=>{
-    if(!visit.spark||visit.spark===lastSpark.current)return;
-    lastSpark.current=visit.spark;
-    if(mode==="fireworks"||!visit.seasonal||visit.place!=="home")return;
-    invite(visit.spark);
-    const timer=setTimeout(()=>invite(0),11500);
-    return ()=>clearTimeout(timer);
-  },[visit.spark]);
+    if(visit.show?.place!=="home")return;
+    watchShow(visit.show.start);
+    visit.setShow(null);
+  },[visit.show]);
   const petCat=()=>{
     if(card!==null)return;
     c.petUntil=c.now+2.7;c.awakeUntil=c.now+7;
@@ -303,7 +299,6 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
         <div className="guide" role="status">{purr?(vanik?"Пёс виляет хвостом!":"Мур-р-р…"):target?stops[target][0]:
           <><strong>Твой уютный дом</strong><br/><span>Выбери «Куда пойти?» или подойди поближе</span></>}
           <VisitButton visit={visit}/>
-          {!!invitation&&<button className="join-rest" onClick={()=>watchShow(invitation)}>Смотреть салют вместе</button>}
           {visit.place==="home"&&<button className="join-rest" onClick={()=>visit.leave()}>Побыть в одиночестве</button>}
           {!target&&joinLabel[nearbyPartner]&&<button className="join-rest" onClick={()=>go(nearbyPartner)}>{joinLabel[nearbyPartner]}</button>}
           {nearbyPartner==="kitchen"&&<span>На кухне {drink==="tea"?"чай":drink?"какао":"готовят напиток"}</span>}
@@ -348,7 +343,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
       </div>}
       {mode==="season"&&<div className="cottage-menu">
         <h2>У новогодней ёлки</h2>
-        <button className="show-start" onClick={()=>{watchShow(performance.now());celebrate("fireworks")}}>✧ Новогодний салют</button>
+        <button className="show-start" onClick={()=>{close();visit.inviteShow("home")}}>✧ Новогодний салют</button>
         {visit.present&&<button onClick={()=>{visit.receive(false);setMode("present")}}>Открыть подарок от {vanik?"Арины":"Ваника"}</button>}
         <button onClick={()=>{celebrate("ornaments");close()}}>{festive.ornaments===4?"Снять дополнительные шары":"Нарядить ёлку"}</button>
         {holiday&&<>

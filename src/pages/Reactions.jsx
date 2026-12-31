@@ -48,7 +48,7 @@ export function gesture(cue,rig,body,male,still,control){
     lower.rotation.x=lerp(lower.rotation.x,-bend,amount);
     lower.rotation.z=s*elbow*amount;
   }
-  const hand=(i,x,y,z,amount=w,out,down)=>reach(limbs[i],male,i===2?-1:1,x,y,z,amount,out,down);
+  const hand=(i,x,y,z,amount=w,out,down)=>!rig.pairedArms&&reach(limbs[i],male,i===2?-1:1,x,y,z,amount,out,down);
   function bendKnees(bend){
     for(const {upper,lower} of limbs.slice(0,2)){
       upper.rotation.x-=w*bend;
@@ -68,18 +68,19 @@ export function gesture(cue,rig,body,male,still,control){
     const bed=cue.stage.rest==="bed",holding=cue.name==="hands";
     const kiss=cue.name==="kiss",snuggle=cue.name==="tender";
     const sway=still?0:.014*sin(t*2);
-    const offset=holding?0:bed?.136:.066;
-    body.position.x=-side*offset*w;
-    body.rotation.z=-side*(holding?.035:(kiss?.205:.14)+sway)*w;
-    body.rotation.y+=side*(holding?.08:kiss?.68:.215)*w;
+    const offset=holding?0:(bed?.07:0)+(kiss?.102:.108);
+    body.position.x=side*offset*w;
+    if(kiss)body.position.y=side*(bed?.039:-.007)*w;
+    body.rotation.z=-side*(holding?.035:(kiss?.19:.185)+sway)*w;
+    body.rotation.y+=side*(holding?.08:kiss?.5:.19)*w;
     if(!bed){
       // Counter the torso turn so both pairs of knees stay over their own feet.
       inverse.copy(body.quaternion).invert().multiply(upperQ.set(0,1,0,0));
       for(const leg of [limbs[0],limbs[1]])leg.upper.quaternion.premultiply(inverse);
     }
-    neck.rotation.y=side*(kiss?.82:holding?.29:.38)*w;
+    neck.rotation.y=side*(kiss?.88:holding?.29:.47)*w;
     neck.rotation.z=-side*(snuggle?.19:.055)*w;
-    neck.rotation.x+=(kiss&&male?.16:.04)*w;
+    neck.rotation.x+=(kiss&&male?.04:kiss?.12:.04)*w;
     if(holding)hand(inside,bed?.37:.303,bed?.12:.09,bed?.205:.33);
     else{
       hand(inside,.37,male?.36:.21,male?-.145:.205,w,.3,-1);
@@ -112,11 +113,11 @@ export function gesture(cue,rig,body,male,still,control){
       neck.rotation.x+=(male?.13:-.08)*w;
       break;
     case "tender":
-      lean(.086+.009*swing);
+      lean(.184+.009*swing);
       for(const i of [2,3])hand(i,.105,male?.392:.512,.431,w,1,.2);
-      body.position.x=.083*w;
+      body.position.x=.052*w;
       neck.rotation.y+=.28*w;
-      neck.rotation.z=-.23*w;
+      neck.rotation.z=-.33*w;
       neck.userData.eyesClosed=w;
       if(blink)blink.value=Math.max(blink.value,w);
       break;
@@ -156,19 +157,19 @@ export function gesture(cue,rig,body,male,still,control){
       break;
     }
     case "hug":
-      lean(.095);
+      lean(.205);
       for(const i of [2,3])hand(i,male ? .1:.12,male ? .395:.443,male ? .41:.485,w,1.1,male ? .26:-.51);
-      body.position.x=.078*w;
+      body.position.x=.052*w;
       neck.rotation.y+=.36*w;
-      neck.rotation.z=-.18*w;
+      neck.rotation.z=-.33*w;
       break;
     case "kiss":
-      lean(male ? .161:.144);
-      if(male)bendKnees(.26);
-      else body.position.y+=.014*w;
-      neck.rotation.x+=(male ? .21:-.34)*w;
-      neck.rotation.z=.22*w;
-      body.position.x=-.006*w;
+      lean(male ? .185:.216);
+      if(male)bendKnees(.145);
+      else body.position.y+=.003*w;
+      neck.rotation.x+=(male ? .05:-.29)*w;
+      neck.rotation.z=.12*w;
+      body.position.x=.043*w;
       for(const i of [2,3])hand(i,male ? .143:.21,male ? .29:.594,male ? .42:.38,w,1,male?-.82:.17);
       neck.userData.eyesClosed=smoothstep(t,.86,1.41)*smoothstep(5-t,.8,1.3);
       if(blink)blink.value=Math.max(blink.value,neck.userData.eyesClosed);

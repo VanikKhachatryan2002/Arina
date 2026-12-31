@@ -46,8 +46,22 @@ export function useVisit(active){
   const [festive,decorate]=useState({ornaments:0});
   const [seasonal,syncSeason]=useState(false);
   const [present,receive]=useState(false),[water,pour]=useState(0);
-  const [squareSalute,inviteToSquare]=useState(0);
-  const [spark,flash]=useState(0);
+  const [shows,enableShows]=useState(false),[show,setShow]=useState(null);
+  const [legacyInvite,setLegacyInvite]=useState(null);
+  function startShow(place,start=performance.now()){
+    setShow({place,start});
+  }
+  function inviteShow(place){
+    if(role&&shows){send({type:"inviteShow",place});return}
+    startShow(place);
+    if(seasonal)send({type:"festive",key:place==="city"?"square":"fireworks"});
+  }
+  function legacyShow(place){
+    setLegacyInvite({place,start:performance.now()});
+    clearTimeout(timers.current.salute);
+    timers.current.salute=setTimeout(()=>setLegacyInvite(null),11500);
+  }
+
   const [drink,setDrink]=useState(null);
   const frost=useRef({points:[],listeners:new Set()}).current;
   function paint(points){
@@ -61,7 +75,7 @@ export function useVisit(active){
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
-    inviteToSquare(0);receive(false);pour(0);syncSeason(false);decorate({ornaments:0});flash(0);shareHome(false);setActivity(null);setDrink(null);paint([]);
+    enableShows(false);setShow(null);setLegacyInvite(null);receive(false);pour(0);syncSeason(false);decorate({ornaments:0});shareHome(false);setActivity(null);setDrink(null);paint([]);
     allowCalls(false);setCall(null);arrive(null);
     previewActor(false);setAvatarSync(false);setCityMoves({});setOutfits({arina:0,vanik:0});
     setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
@@ -113,7 +127,7 @@ export function useVisit(active){
       if(msg.type==="joined"){
         clearTimeout(timeout);
         syncSeason(!!msg.festive);decorate(msg.festive||{ornaments:0});shareHome(!!msg.sharedHome);setActivity(msg.activity||null);setDrink(msg.drink||null);paint([]);
-        setAvatarSync(!!msg.avatarSync);
+        setAvatarSync(!!msg.avatarSync);enableShows(!!msg.fireworkInvites);
         setVehicleCount(msg.vehicleCount||3);
         enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);allowCalls(!!msg.calls);
         select(msg.role);report("");
@@ -121,14 +135,14 @@ export function useVisit(active){
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
       if(msg.type==="outfit")setOutfits(previous=>({...previous,[msg.from]:msg.index}));
       if(msg.type==="cityMove")animateCity(msg,name);
-      if(msg.type==="squareSalute"){
-        inviteToSquare(performance.now());
-        clearTimeout(timers.current.salute);
-        timers.current.salute=setTimeout(()=>inviteToSquare(0),11500);
+      if(msg.type==="startShow"){
+        const delay=msg.startAt?Math.max(0,Math.min(900,msg.startAt-Date.now())):0;
+        startShow(msg.place,performance.now()+delay);
       }
+      if(msg.type==="squareSalute")legacyShow("city");
       if(msg.type==="festive"){
         decorate(msg.festive);
-        if(msg.key==="fireworks")flash(performance.now());
+        if(msg.key==="fireworks"&&msg.from!==name)legacyShow("home");
         if(msg.key==="present"&&msg.from!==name)receive(true);
         if(msg.key==="water")pour(performance.now());
         if(msg.key==="present")message(msg.from===name?"Подарок отправлен 🎁":"Для тебя подарок под ёлкой 🎁");
@@ -193,7 +207,7 @@ export function useVisit(active){
   }
   function celebrate(key){
     if(seasonal)return send({type:"festive",key});
-    if(key==="fireworks")flash(performance.now());
+
     if(key==="water"){pour(performance.now());message("Роза полита 🌹")}
     if(key==="ornaments")decorate(v=>({...v,ornaments:(v.ornaments+1)%5}));
     if(key==="blanket")decorate(v=>({...v,blanket:!v.blanket}));
@@ -209,7 +223,7 @@ export function useVisit(active){
       if(avatarSync)send({type:"cityMove",name,sync,place});
       else animateCity({from:role||"arina",name,place,sync:false});
     },
-    vehicleCount,squareSalute,inviteToSquare,present,receive,water,festive,seasonal,celebrate,spark,sharedHome,activity,drink,frost,
+    vehicleCount,show,setShow,inviteShow,legacyInvite,setLegacyInvite,startShow,present,receive,water,festive,seasonal,celebrate,sharedHome,activity,drink,frost,
     make:value=>sharedHome?send({type:"drink",value}):setDrink(value),
     draw:points=>sharedHome?send({type:"frost",points}):paint(points),
     calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};
@@ -225,7 +239,8 @@ export function VisitButton({visit,onOpen}){
   const dialog=useRef();
   const [choice,choose]=useState("arina");
   const other=vanik?"Арина":"Ваник";
-  const {call,send}=visit;
+  const {send}=visit;
+  const call=visit.call?.fireworks?null:visit.call;
   const incoming=call&&call.from!==role;
   const title=place?other+(place==="home"?" дома":place==="city"?" в Ереване":place==="museum"?" в музее":" в саду"):role?"Ждём "+(vanik?"Арину":"Ваника"):"Сменить персонажа";
   useEffect(()=>{if(role)dialog.current?.close()},[role]);
@@ -298,5 +313,34 @@ export function RideInvite({visit,pause}){
     <p>Сесть в машину и поехать вместе?</p>
     <button className="yes" onClick={()=>send({type:"board",id})}>Поехали вместе</button>
     <button onClick={decline}>Остаться здесь</button>
+  </dialog>;
+}
+
+export function ShowInvite({visit}){
+  const ref=useRef(null);
+  const call=visit.call?.fireworks?visit.call:null;
+  const legacy=visit.legacyInvite;
+  const offer=call||legacy;
+  useEffect(()=>{
+    if(!offer)return;
+    if(document.pointerLockElement)document.exitPointerLock?.();
+    const el=ref.current;
+    el.showModal();
+    return ()=>el.close();
+  },[offer]);
+  if(!offer)return null;
+  const incoming=legacy||call.from!==visit.role;
+  const cancel=()=>call?visit.send({type:"callCancel",id:call.id}):visit.setLegacyInvite(null);
+  function watch(){
+    if(legacy){visit.startShow(legacy.place,legacy.start);visit.setLegacyInvite(null)}
+    else if(incoming)visit.send({type:"come",id:call.id});
+    else {cancel();visit.startShow(call.place)}
+  }
+  return <dialog className="trip-invite" ref={ref} aria-labelledby="show-title"
+    onCancel={e=>{e.preventDefault();cancel()}}>
+    <h2 id="show-title">{incoming?(visit.vanik?"Арина":"Ваник")+" приглашает тебя посмотреть салют":"Приглашение отправлено"}</h2>
+    <p>{offer.place==="city"?"Салют над площадью Республики":"Новогодний салют у домика"}</p>
+    <button className="yes" onClick={watch}>{incoming?"Смотреть вместе":"Смотреть самостоятельно"}</button>
+    <button onClick={cancel}>{incoming?"Не сейчас":"Отменить приглашение"}</button>
   </dialog>;
 }

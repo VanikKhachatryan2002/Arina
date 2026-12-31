@@ -1,5 +1,5 @@
 import React, {lazy, Suspense, useEffect, useRef, useState} from "react";
-import {useVisit,RideInvite} from "../pages/SharedVisit.jsx";
+import {useVisit,RideInvite,ShowInvite} from "../pages/SharedVisit.jsx";
 import "../styles/birthday-2026.css";
 
 
@@ -136,6 +136,12 @@ export default function Birthday({museum=false,holiday=null}){
     showGallery(place==="museum");
     returnToPlaza(false);
   },[visit.arrival]);
+  useEffect(()=>{
+    if(!visit.show)return;
+    const cityShow=visit.show.place==="city";
+    setCard(null);holiday?.show(null);
+    walk(false);showGallery(false);drive(cityShow);enter(!cityShow);
+  },[visit.show]);
   const scene=gallery?"museum":city?"city":walking?"garden":inside?"home":null;
   useEffect(()=>{
     if(meeting&&(meeting.place!==scene||boarding||!visit.role))meet(null);
@@ -162,10 +168,11 @@ export default function Birthday({museum=false,holiday=null}){
   function cottage(){go(1);enter(true);}
   const show = ()=>setCard("box");
   const backup = <Backup place={place}/>;
-  if(gallery&&!boarding)return <Suspense fallback={<main className="winter journey"><div className="garden-loading">Открываем музей…</div></main>}>
+  if(gallery&&!boarding)return <><ShowInvite visit={visit}/><Suspense fallback={<main className="winter journey"><div className="garden-loading">Открываем музей…</div></main>}>
     <MuseumTrip key={meeting?.id} visit={shared} standalone={museum} back={()=>{showGallery(false);returnToPlaza(true)}}/>
-  </Suspense>;
+  </Suspense></>;
   if(city||boarding)return <main className="winter journey">
+    <ShowInvite visit={visit}/>
     <SafeScene key={(visit.role||"solo")+(meeting?.id||"")} backup={<div className="garden-loading" role="alert">
       Не удалось загрузить город.<button onClick={()=>drive(false)}>← Назад</button>
     </div>}>
@@ -186,6 +193,7 @@ export default function Birthday({museum=false,holiday=null}){
         <Visit visit={shared} drive={()=>drive(true)} home={!walking} exit={museum?()=>{walk(false);enter(false);showGallery(true)}:walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
           card={holiday?holiday.page:card} openCard={holiday?holiday.open:setCard}/>
       </SafeScene>
+      <ShowInvite visit={visit}/>
       <RideInvite visit={visit}/>
       {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}
     </main>;

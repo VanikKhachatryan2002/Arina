@@ -146,6 +146,18 @@ export class VisitRoom {
   }
   rendezvous(role,msg){
     const host=this.players.get(role),other=this.players.get(role==="arina"?"vanik":"arina");
+    if(msg.type==="inviteShow"){
+      const place=msg.place;
+      const present=p=>p?.frame?.place===place||(place==="city"&&p?.stage==="city"&&this.ride?.type==="aboard");
+      if(!["home","city"].includes(place)||!present(host)||this.pair||this.call||
+        this.ride?.type==="offer"||Date.now()<(host.nextShow||0))return;
+      host.nextShow=Date.now()+2000;
+      if(!other)return host.send({type:"startShow",place});
+      this.call={type:"call",fireworks:true,place,from:role,id:++this.serial};
+      this.broadcast(this.call);
+      this.callTimer=setTimeout(()=>this.finishCall("timeout"),25000);
+      return;
+    }
     if(msg.type==="call"){
       if(this.call||this.ride||this.pair||Date.now()<host.next)return;
       const here=host.frame;
@@ -164,6 +176,14 @@ export class VisitRoom {
     if(!call||call.id!==msg.id)return;
     if(msg.type==="callCancel")return this.finishCall("cancel");
     if(role===call.from||msg.type!=="come")return;
+    if(call.fireworks){
+      if(other?.frame?.place!==call.place&&!(call.place==="city"&&other?.stage==="city"&&this.ride?.type==="aboard"))
+        return this.finishCall("moved");
+      const startAt=Date.now()+900;
+      this.finishCall("accepted");
+      this.broadcast({type:"startShow",place:call.place,startAt});
+      return;
+    }
     const frame=other?.frame;
     if(frame?.place!==call.place||
       (call.place==="museum"&&(frame.pose[0]!==call.hall||(frame.pose[2]<-49.5)!==call.roses))||
@@ -233,7 +253,7 @@ export class VisitRoom {
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
         this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
-        send({type:"joined",role,avatarSync:true,reactions:true,vehicleCount:cars.length,driving:true,crossScene:true,calls:true,sharedHome:true,festive:this.festive,drink:this.drink,activity:other()?.activity||null,...this.lights});
+        send({type:"joined",role,fireworkInvites:true,avatarSync:true,reactions:true,vehicleCount:cars.length,driving:true,crossScene:true,calls:true,sharedHome:true,festive:this.festive,drink:this.drink,activity:other()?.activity||null,...this.lights});
         for(let i=0;i<this.frost.length;i+=256)send({type:"frost",points:this.frost.slice(i,i+256)});
         if(other()?.frame)send(other().frame);
         if(other()?.outfit)send(other().outfit);
@@ -261,7 +281,7 @@ export class VisitRoom {
         const event={type:"cityMove",place,name:msg.name,from:role,sync,startAt:time+250};
         send(event);
         if(walking(peer))peer.send(event);
-      }else if(["call","come","callCancel"].includes(msg.type)){
+      }else if(["call","come","callCancel","inviteShow"].includes(msg.type)){
         this.rendezvous(role,msg);
       }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){
         this.drive(role,msg);

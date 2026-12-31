@@ -8,6 +8,7 @@ import * as T from "three";
 import {clone} from "three/addons/utils/SkeletonUtils.js";
 import {characters,moves} from "../data/characters";
 import {gesture,ReactionEffect} from "../pages/Reactions.jsx";
+import {pairedArms} from "../pages/paired-arms.mjs";
 import {timing} from "../pages/paired-motion.mjs";
 
 const base=import.meta.env.BASE_URL;
@@ -62,7 +63,7 @@ function build(source:T.Group,clips:T.AnimationClip[],height:number){
     return {upper,lower,bone:bones.get(key(name))!,joint:bones.get(key(name.replace("UpLeg","Leg").replace("Arm","ForeArm")))!};
   });
   const neck=new T.Object3D();
-  const down=new T.Vector3(0,-1,0),direction=new T.Vector3(),current=new T.Vector3(),q=new T.Quaternion(),parent=new T.Quaternion();
+  const direction=new T.Vector3(),current=new T.Vector3(),q=new T.Quaternion(),parent=new T.Quaternion();
   function aim(bone:T.Bone,child:T.Object3D,rotation:T.Quaternion,weight:number){
     direction.set(0,-1,0).applyQuaternion(rotation);
     parent.identity();
@@ -73,7 +74,10 @@ function build(source:T.Group,clips:T.AnimationClip[],height:number){
     bone.quaternion.slerp(q,weight);
   }
   // Three's mixer skips unchanged tracks, so remove the previous gesture before evaluating it.
-  const affected=limbs.flatMap(({bone,joint})=>[bone,joint]).concat(bones.get("neck")!);
+  const align=pairedArms(bones);
+  const torso=["hips","spine","spine1","spine2","neck","head","rightshoulder","leftshoulder"].map(n=>bones.get(n)!).filter(Boolean);
+  const neutral=torso.map(b=>b.quaternion.clone());
+  const affected=limbs.flatMap(({bone,joint})=>[bone,joint]).concat(torso,bones.get("righthand")!,bones.get("lefthand")!);
   const saved=affected.map(b=>b.quaternion.clone());
   let posed=false;
   function restore(){
@@ -92,25 +96,23 @@ function build(source:T.Group,clips:T.AnimationClip[],height:number){
     if(cue){
       // Legacy gestures are defined on a forward-facing hip pivot.
       body.rotation.y=Math.PI;
-      gesture(cue,{limbs,neck},body,male,still,control);
+      gesture(cue,{limbs,neck,pairedArms:!!cue.stage},body,male,still,control);
       body.rotation.y-=Math.PI;
     }
-    const weight=Math.max(seat,cue?timing(cue).weight:0);
+    const phase=cue&&timing(cue);
+    const weight=Math.max(seat,phase?.weight||0);
     if(!weight)return;
     affected.forEach((b,i)=>saved[i].copy(b.quaternion));
     posed=true;
+    if(cue?.stage)torso.forEach((b,i)=>b.quaternion.slerp(neutral[i],phase.weight));
     bones.get("neck")?.quaternion.multiply(neck.quaternion);
     for(const [i,{upper,lower,bone,joint}] of limbs.entries()){
       lower.quaternion.premultiply(upper.quaternion);
-      if(i>=2&&cue?.name==="hug"){
-        // Wrap each forearm back across the partner's shoulder blades.
-        const side=i===2?-1:1;
-        upper.quaternion.setFromUnitVectors(down,direction.set(.28*side,male?-.26:.08,1).normalize());
-        lower.quaternion.setFromUnitVectors(down,direction.set(-side,male?-.18:.38,.54).normalize());
-      }
+      if(i>=2&&cue?.stage)continue;
       aim(bone,joint,upper.quaternion,weight);
       aim(joint,joint.children[0],lower.quaternion,weight);
     }
+    if(cue?.stage&&phase.weight)align(body.parent!,cue,male,phase.weight,phase.t);
   }
   return {root,scale,ground:-bounds.min.y*scale,mixer,actions,bind,pose,restore,dispose(){
     mixer.stopAllAction();mixer.uncacheRoot(root);materials.forEach(m=>m.dispose());
@@ -191,6 +193,7 @@ export function AvatarRig(props:Props){
 
 export function Wardrobe({visit,reset,foot,place="city"}:{visit:any;reset:()=>void;foot:boolean;place?:string}){
   const modal=useRef<HTMLDialogElement>(null!);
+  useEffect(()=>{if(visit.call||visit.ride?.type==="offer")modal.current?.close()},[visit.call,visit.ride]);
   const [animations,showAnimations]=useState(false);
   const [sync,toggle]=useState(false);
   const role=visit.vanik?"vanik":"arina",spec=characters[visit.vanik?"Vanik":"Arina"];

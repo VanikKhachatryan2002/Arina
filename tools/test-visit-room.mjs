@@ -435,3 +435,42 @@ test("wardrobe moves sync at home, in the park and in the same museum area",t=>{
   other.v.send({type:"cityMove",place:"museum",name:"Flex",sync:true});
   assert.equal(other.a.messages.at(-1).sync,true);
 });
+
+test("city fireworks wait for the invited person and start together across scenes",t=>{
+  const {a,v}=visitors(t);
+  v.send(roadFrame);
+  v.send({type:"inviteShow",place:"city"});
+  const invite=a.messages.at(-1);
+  assert.equal(invite.fireworks,true);
+  assert.equal(invite.from,"vanik");
+  assert.deepEqual(v.messages.at(-1),invite);
+  v.send({type:"come",id:invite.id});
+  a.send({type:"come",id:invite.id+1});
+  assert.equal(a.messages.at(-1),invite);
+  a.send({type:"come",id:invite.id});
+  const start=a.messages.at(-1);
+  assert.equal(start.type,"startShow");
+  assert.equal(start.place,"city");
+  assert.ok(start.startAt>Date.now());
+  assert.deepEqual(start,v.messages.at(-1));
+});
+test("declining home fireworks leaves both visitors where they were",t=>{
+  const {a,v}=visitors(t);
+  a.send({type:"inviteShow",place:"home"});
+  const {id}=v.messages.at(-1);
+  v.send({type:"callCancel",id});
+  v.send({type:"come",id});
+  for(const p of [a,v])assert.equal(p.messages.at(-1).type,"callEnd");
+});
+test("fireworks still work alone and for a passenger",t=>{
+  const {a,v}=visitors(t);
+  v.send(roadFrame);a.send(roadFrame);
+  v.send({type:"offer"});
+  a.send({type:"board",id:a.messages.at(-1).id});
+  a.send({type:"inviteShow",place:"city"});
+  v.send({type:"come",id:v.messages.at(-1).id});
+  assert.equal(a.messages.at(-1).type,"startShow");
+  a.end();
+  v.send({type:"inviteShow",place:"city"});
+  assert.deepEqual(v.messages.at(-1),{type:"startShow",place:"city"});
+});
