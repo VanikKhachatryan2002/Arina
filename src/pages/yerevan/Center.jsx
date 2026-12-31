@@ -3,6 +3,7 @@ import {useFrame,useThree} from "@react-three/fiber";
 import * as T from "three";
 import {reflections} from "./reflections.mjs";
 import {shadows} from "./lighting.mjs";
+import {promenades} from "./aznavour.mjs";
 import {District} from "./district.mjs";
 import {buildings,loadModels} from "./buildings.mjs";
 import {asphalt,paving} from "./surfaces.mjs";
@@ -27,6 +28,7 @@ function district(bulbs,bake){
   city.paving=paving(city);
   city.lit=city.own(new T.MeshBasicMaterial());
   buildings(city);
+  promenades(city);
   // Collect fixed street lamps before generating the ground light texture.
   const profiles=new Map(roads.map(s=>[s,roadProfile(s)]));
   streetFurniture(city,profiles);

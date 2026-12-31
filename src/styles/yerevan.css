@@ -137,3 +137,11 @@
   .tower-card>.tower-zoom{position:absolute;left:12px;bottom:var(--base);max-width:24vw;font-size:12px}
   .tower-card .tower-time{position:absolute;right:12px;bottom:var(--base);flex-direction:column}
 }
+
+.drive .drift-control {position:absolute;right:3%;bottom:calc(var(--base) + 94px)}
+.drive button.drift {height:46px;width:clamp(90px,12vw,122px);border-color:#ffbb82;color:#ffe3c0;background:#351b23e6}
+.drive button.drift.held {background:#ffd19c;color:#421f23}
+@media(max-height:510px) and (orientation:landscape){
+  .drive .drift-control{bottom:var(--base);right:calc(3% + 2 * clamp(64px,8vw,86px) + 19px)}
+  .drive button.drift{width:70px;height:58px;font-size:12px}
+}

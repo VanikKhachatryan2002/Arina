@@ -166,6 +166,7 @@ function city(){
     block(p,clamp(levels||Math.floor(3+rand()*5),2,11));
   }
   for(let d=0;d<destination;d+=12){
+    if(d>=15&&d<365)continue;
     const {s}=nearest(sample(d).x,sample(d).z,true);
     for(const side of [-1,1]){
       const {x,z,yaw}=sample(d,(s.width+1.28)*side);

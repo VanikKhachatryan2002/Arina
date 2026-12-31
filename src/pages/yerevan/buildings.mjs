@@ -3,10 +3,21 @@ import {galleryFront} from "../yerevan-places.mjs";
 import {District,seeded,canvasMap} from "./district.mjs";
 import {government,museum,masonry} from "./landmarks.mjs";
 import {facade} from "./facade.mjs";
+import {cinemaBay} from "./aznavour.mjs";
+import north from "../abovyan-north.json" with {type:"json"};
 import center from "../yerevan-center.json" with {type:"json"};
 
 // OSM way IDs. Art direction and estimated dimensions stay outside the database.
 const landmarks=new Map([
+  // Abovyan: estimated winter palette from the street-level references.
+  [226353686,{color:"#ac5739"}],
+  [532580281,{color:"#bc6547"}],
+  [1059080988,{color:"#a05237"}],
+  [475880213,{color:"#623e39"}],
+  [475896784,{color:"#e0ab7b"}],
+  [532583284,{color:"#bcb4a1"}],
+  [31623414,{height:17.8,color:"#b49464"}],
+  [167997257,{height:28,color:"#e2b484"}],
   [31664493,{style:"government",height:21.6}],
   [31623413,{style:"gallery",height:22,color:"#e5c5a3"}],
   [31854855,{style:"hotel",height:23,color:"#da997d"}],
@@ -18,7 +29,8 @@ const trim="#f6cda5",basalt="#504342";
 const replacements=import.meta.glob("../../assets/yerevan/*.{glb,gltf}",{query:"?url",import:"default"});
 export const key=([x,z])=>Math.round(x)+","+Math.round(z);
 function modelId(path){return Number(path.split("/").pop().split(".")[0])}
-export const detailed=new Set(center.buildings.map(b=>key(b.points[0])));
+const outlines=[...center.buildings,...north.buildings];
+export const detailed=new Set(outlines.map(b=>key(b.points[0])));
 // Tufenkian, OSM way 224539908 in the original map cache.
 detailed.add(key([-308,-116]));
 
@@ -58,6 +70,10 @@ function frontage(city,w){
     // Orient the outward normal consistently for both OSM winding orders.
     const yaw=Math.atan2(z-b,a-x)+(area>0?Math.PI:0);
     const {box,face,arch,point}=bayFrame(city,(x+a)/2,(z+b)/2,yaw);
+    if(id===31623414&&i>=11&&i<=15){
+      cinemaBay(city,bayFrame(city,(x+a)/2,(z+b)/2,yaw),i,size);
+      continue;
+    }
     const half=size/2,grand=style&&size>3.4;
     const bays=Math.max(1,Math.round(size/(grand?5.3:3.8))),width=size/bays;
     const ground=grand?9.4:floors===1?h:Math.min(4.65,h*.59);
@@ -124,7 +140,18 @@ function frontage(city,w){
         const tile=k===count-1&&grand?6:rand()<.39?2:rand()<.55?3:7;
         face(city.facade,l,r,ground+dh*k,ground+dh*(k+1),0,stone,tile);
       }
-      if(arcade){
+      if((id===226353686||id===532580281||id===475880213)&&size>7){
+        box(u,ground-.26,.21,width,.34,.55,"#51352d",135);
+        box(u,h-.24,.41,width,.24,.41,"#9f704f",135);
+        // Dark tuff shop surrounds and narrow wrought iron balcony rails.
+        box(l,ground*.48,.19,.38,ground,.4,"#553b37",135);
+        if(j%2===0){
+          box(u,ground+.09,.4,width*.89,.15,.95,"#594445",128);
+          box(u,ground+.94,.85,width*.9,.061,.08,"#352a29",110);
+          for(let k=-4;k<=4;k++)box(u+k*width*.105,ground+.5,.85,.037,.83,.044,"#32262a",86);
+        }
+        if(j%3===1)box(u,ground-.79,.52,width*.83,.15,1.12,"#813234",118);
+      }else if(arcade){
         const radius=width*.304;
         arch(u,ground*.555,radius,.25,.09);
         box(u,.36,.3,width*.66,.52,.78,basalt,144);
@@ -187,7 +214,7 @@ export function buildings(city){
   city.roof=city.own(new T.MeshLambertMaterial({color:"#67555a",side:T.DoubleSide}));
   city.models=new Map();
   const ids=new Set(Object.keys(replacements).map(modelId));
-  for(const building of center.buildings){
+  for(const building of outlines){
     if(!ids.has(building.id)){frontage(city,building);continue}
     const local=new District();
     Object.assign(local,{flood:city.flood,tuff:city.tuff,glass:city.glass,lit:city.lit,stone:city.stone,facade:city.facade,detail:city.detail,roof:city.roof});
@@ -231,7 +258,7 @@ export function loadModels(city,renderer){
   }
   for(const [path,resolve] of entries){
     const id=modelId(path);
-    const building=center.buildings.find(w=>w.id===id);
+    const building=outlines.find(w=>w.id===id);
     if(!building)continue;
     const fallback=city.models.get(id);
     const [x,z]=building.points[0];

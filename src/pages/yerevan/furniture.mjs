@@ -1,13 +1,16 @@
 import * as T from "three";
+import north from "../abovyan-north.json" with {type:"json"};
 import center from "../yerevan-center.json" with {type:"json"};
-import {nearest} from "../yerevan-road.mjs";
+import {avenue,parkingBays} from "./abovyan.mjs";
+import {nearest,sample} from "../yerevan-road.mjs";
 import {canvasMap,seeded} from "./district.mjs";
 
 // Leave room for balconies and cornices even where the source tree
 // locations and the building outlines came from different surveys.
+const outlines=[...center.buildings,...north.buildings];
 function treeWidth(x,z){
   let gap=4;
-  for(const {points} of center.buildings){
+  for(const {points} of outlines){
     for(let i=1;i<points.length;i++){
       const [a,b]=points[i-1],[c,d]=points[i];
       const u=c-a,v=d-b;
@@ -60,6 +63,8 @@ function vehicle(city,x,z,yaw,tint){
   box(0,1.14,.14,1.6,.59,2.54,"#24313b");
   box(0,1.45,.14,1.61,.083,2.55,tint);
   box(0,.18,0,2.17,.08,4.74,"#30282a");
+  box(0,.61,2.21,.51,.13,.04,"#dedbce");
+  box(0,.36,2.19,1.67,.096,.14,"#21222a");
   for(const side of [-1,1]){
     box(side*.82,1.16,.32,.056,.57,.12,tint);
     box(side*.62,.8,2.21,.4,.1,.036,"#c21d27");
@@ -74,12 +79,22 @@ export function streetFurniture(city,profiles){
   const signal=city.own(new T.MeshBasicMaterial());
   const tree=winterTree(city);
   const limbs=city.own(new T.PlaneGeometry());
+  avenue(city,tree,limbs,treeWidth);
+  const paint=["#922234","#e2ded5","#3a4860","#242931","#b5b7b9","#64545a"];
+  parkingBays.forEach((d,i)=>{
+    const {x,z,yaw}=sample(d,8.96);
+    vehicle(city,x,z,-yaw,paint[i]);
+  });
   const occupied=[];
   const iron="#31333b",wood="#965640";
   for(const {kind,p:[x,z]} of center.fixtures){
     const {dist,s,offset}=nearest(x,z);
     const w=profiles.get(s).half,yaw=-s.yaw;
     if(kind==="crossing")continue;
+    if(kind==="tree"||kind==="street_lamp"){
+      const n=nearest(x,z,true);
+      if(n.d>=15&&n.d<365&&n.dist<14)continue;
+    }
     if(kind==="traffic_signals"){
       const side=offset>=0?1:-1;
       const clearance=Math.max(w,s.width)+.92;

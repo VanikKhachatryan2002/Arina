@@ -1,5 +1,6 @@
 // Coordinates are metres, west +X, north +Z. See YEREVAN.md for attribution.
 import {plaza} from "./yerevan-places.mjs";
+import north from "./abovyan-north.json" with {type:"json"};
 import data from "./yerevan-map.json" with {type:"json"};
 import {CatmullRomCurve3,Vector3,MathUtils} from "three";
 
@@ -24,6 +25,18 @@ function segment(a,b,name,width,main){
   if(main){route.push(s);distance+=len}
 }
 const curve=new CatmullRomCurve3(line.map(([x,z])=>new Vector3(x,0,z)));
+// Negative stations leave the original route, traffic and artwork anchored.
+const extension=[...north.approach,line[0]];
+export const routeStart=-extension.slice(1).reduce((d,[x,z],i)=>
+  d+Math.hypot(x-extension[i][0],z-extension[i][1]),0);
+distance=routeStart;
+for(let i=1;i<extension.length;i++){
+  const [x,z]=extension[i-1],[a,b]=extension[i];
+  const count=Math.ceil(Math.hypot(a-x,b-z)/10);
+  const point=k=>[lerp(x,a,k/count),lerp(z,b,k/count)];
+  for(let k=0;k<count;k++)segment(point(k),point(k+1),abovyan,7.6,true);
+}
+distance=0;
 let prev=line[0];
 for(let i=0;i<line.length-1;i++){
   const onSquare=i>=data.path.length;
@@ -39,9 +52,10 @@ export const length=distance,destination=stops.at(-1).at;
 for(const [name,points] of data.streets){
   for(let i=1;i<points.length;i++)segment(points[i-1],points[i],name,5.6,false);
 }
+for(let i=1;i<north.tumanyan.length;i++)segment(north.tumanyan[i-1],north.tumanyan[i],"Улица Туманяна",7,false);
 export const lap=length-destination;
 export function sample(d,offset=0){
-  d=d>=length?destination+(d-destination)%lap:Math.max(0,d);
+  d=d>=length?destination+(d-destination)%lap:Math.max(routeStart,d);
   let l=0,r=route.length-1;
   while(l<r){
     const m=(l+r)>>1;
@@ -65,8 +79,23 @@ export function nearest(x,z,main=false,allowWidth=false){
   }
   return hit;
 }
+function insidePolygon(points,x,z){
+  let inside=false;
+  for(let i=1;i<points.length;i++){
+    const [a,b]=points[i-1],[c,d]=points[i];
+    if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))inside=!inside;
+  }
+  return inside;
+}
+export function northPlace(x,z){
+  if(z>410&&z<480&&insidePolygon(north.square,x,z))return "Площадь Шарля Азнавура";
+  if(z>264&&z<352&&Math.abs(x+163+(z-264)*.073)<11)return "Северный проспект";
+  return null;
+}
 // The island inside the loop is open to pedestrians up to the tree base.
 export function canWalk(x,z){
+  if(Math.hypot(x+365.6,z-438.3)<9.8)return false;
+  if(northPlace(x,z))return true;
   const {u,v}=plaza(x,z);
   // The museum forecourt connects to the square around both ends of the basin.
   if(v>=16&&v<108&&Math.abs(u)<38){
@@ -77,6 +106,9 @@ export function canWalk(x,z){
   if(radius<9.65)return false;
   const n=nearest(x,z);
   if(n.dist<n.s.width+2.1)return true;
+  // Bridge the wider paved aprons between the curb and the mapped plazas.
+  if(n.s.main&&n.d>-182&&n.d<-102&&n.offset<0&&n.dist<14)return true;
+  if(n.s.main&&n.d>99&&n.d<126&&n.offset>0&&n.dist<16)return true;
   if(radius>62)return false;
   let inside=false;
   for(let i=1;i<data.loop.length;i++){
@@ -86,7 +118,7 @@ export function canWalk(x,z){
   return inside;
 }
 export function spawn(male,d=destination+44){
-  return {...sample(d+(male?8:0),2.55),speed:0,steer:0,brake:false};
+  return {...sample(d+(male?8:0),2.55),speed:0,steer:0,slip:0,brake:false};
 }
 export const trafficCount=8;
 export function traffic(i,time){
@@ -108,7 +140,15 @@ export function step(c,input,dt,obstacles=[]){
   c.speed=clamp(c.speed+force*dt,-8,spec.top);
   const drag=(input.stop?24:braking?12:force?0:3.8)*dt;
   c.speed=Math.abs(c.speed)<=drag?0:c.speed-Math.sign(c.speed)*drag;
-  const assist=input.assist&&!turn&&c.speed>=0&&lane.dist<9&&Math.abs(delta(c.yaw,lane.s.yaw))<1.32;
+  // Slip is the signed angle between the body and its travel direction.
+  // Rear grip breaks only on a deliberate forward turn. The SUV stays planted longer.
+  const sliding=!!input.drift&&!input.stop&&!input.brake&&c.speed>5.5;
+  const grip=clamp((c.speed-5.5)/6,0,1);
+  const targetSlip=sliding?turn*grip*[.68,.57,.44][c.model]:0;
+  c.slip=c.speed<2||input.stop?0:damp(c.slip||0,targetSlip,sliding?5.4:7.8,dt);
+  if(Math.abs(c.slip)<.001)c.slip=0;
+  c.speed*=Math.exp(-Math.abs(c.slip)*.34*dt);
+  const assist=input.assist&&!turn&&!c.slip&&c.speed>=0&&lane.dist<9&&Math.abs(delta(c.yaw,lane.s.yaw))<1.32;
   let steering=turn;
   if(assist){
     const ahead=sample(lane.d+6+c.speed*.36,2.55);
@@ -120,14 +160,15 @@ export function step(c,input,dt,obstacles=[]){
   // Gentle corrections at speed, full lock at city speeds.
   if(!assist)steering/=1+Math.max(0,Math.abs(c.speed)-9)*.08;
   c.steer=damp(c.steer,steering,steering?9:13,dt);
-  c.yaw+=c.steer*clamp(c.speed*.24,-1.63,1.63)*dt;
-  const x=c.x+Math.sin(c.yaw)*c.speed*dt,z=c.z-Math.cos(c.yaw)*c.speed*dt;
+  c.yaw+=c.steer*clamp(c.speed*.24,-1.63,1.63)*(1+Math.abs(c.slip)*.88)*dt;
+  const travel=c.yaw-c.slip;
+  const x=c.x+Math.sin(travel)*c.speed*dt,z=c.z-Math.cos(travel)*c.speed*dt;
   // At a junction use the full drivable area of both streets.
   const n=nearest(x,z,false,true);
   if(n.dist>n.s.width-1){
     const f=(n.s.width-1)/n.dist;
     c.x=lerp(n.x,x,f);c.z=lerp(n.z,z,f);
-    c.speed*=Math.exp(-5*dt);
+    c.speed*=Math.exp(-5*dt);c.slip*=Math.exp(-9*dt);
     // Leave the heading under player control when sliding along a curb.
     return;
   }
@@ -136,7 +177,7 @@ export function step(c,input,dt,obstacles=[]){
     if(Math.hypot(dx,dz)>5)continue;
     if(Math.abs(dx*Math.cos(c.yaw)+dz*Math.sin(c.yaw))<1.94&&Math.abs(dx*Math.sin(c.yaw)-dz*Math.cos(c.yaw))<4.48
       &&Math.hypot(dx,dz)<Math.hypot(c.x-p.x,c.z-p.z)){
-      c.speed=0;return;
+      c.speed=0;c.slip=0;return;
     }
   }
   c.x=x;c.z=z;

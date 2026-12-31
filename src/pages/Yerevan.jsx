@@ -5,13 +5,13 @@ import {byMuseum,nearDoor,galleryPath,galleryFront,parking,outsideGallery,buzand
 import {presets} from "./yerevan/Center.jsx";
 import {focusDisplay} from "./yerevan/Nork.jsx";
 import {City} from "./YerevanCity.jsx";
-import {Car} from "./YerevanCars.jsx";
+import {Car,TireMist} from "./YerevanCars.jsx";
 import {together} from "./paired-motion.mjs";
 import Emotions from "./Emotions.jsx";
 import RunToggle from "./RunToggle.jsx";
 import {Walker} from "./GardenCharacters.jsx";
 import {VisitButton} from "./SharedVisit.jsx";
-import {cars,spawn,traffic,trafficCount,sample,nearest,roads,step,delta,damp,canWalk} from "./yerevan-road.mjs";
+import {routeStart,northPlace,cars,spawn,traffic,trafficCount,sample,nearest,roads,step,delta,damp,canWalk} from "./yerevan-road.mjs";
 import "../styles/yerevan.css";
 
 const lightNames=["Смена дня и ночи","Золотой закат","Ночной Ереван","Ясный день"];
@@ -144,7 +144,7 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     if(passenger&&same){
       // Rejoin in separate cars a short distance apart on the main route.
       const following=nearest(peer.x,peer.z,true);
-      if(following.dist<9)Object.assign(c,sample(Math.max(1,following.d-8),2.6));
+      if(following.dist<9)Object.assign(c,sample(Math.max(routeStart,following.d-8),2.6));
       else{
         const side=nearest(peer.x,peer.z);
         const direction=Math.cos(side.s.yaw-peer.yaw)>0?1:-1;
@@ -162,7 +162,7 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
         c.look=c.person.yaw;
       }else if(c.foot&&!visit.pair)walk(c,dt);
       else if(!c.foot){
-        const input={gas:!!k.gas,brake:!!k.brake,left:!!k.left,right:!!k.right,stop:!!k.stop,assist:c.assist};
+        const input={gas:!!(k.gas||(k.drift&&!k.brake&&c.speed>5.5)),brake:!!k.brake,left:!!k.left,right:!!k.right,stop:!!k.stop,drift:!!(k.drift||k.shiftL||k.shiftR),assist:c.assist};
         const n=Math.max(1,Math.ceil(dt*60));
         for(let i=0;i<n;i++)step(c,input,dt/n,rivals);
       }
@@ -188,7 +188,9 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     const mode=[garage,passenger,player.foot,view].join();
     const snap=mode!==lastMode.current;
     lastMode.current=mode;
-    c.look=snap?target.yaw:c.look+delta(c.look,target.yaw)*(1-Math.exp(-dt*8));
+    if(garage||passenger||player.foot||view!==0||Math.abs(c.speed)>.05)c.previewYaw=null;
+    const heading=c.previewYaw??target.yaw;
+    c.look=snap?heading:c.look+delta(c.look,heading)*(1-Math.exp(-dt*8));
     const narrow=camera.aspect<.85;
     const t=timer.elapsedTime;
     const toTree=Math.atan2(-target.x,target.z);
@@ -233,8 +235,8 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
       const byTree=player.foot&&distance<15;
       const museum=byMuseum(target.x,target.z);
       const doorway=player.foot&&nearDoor(target.x,target.z);
-      const display={museum,doorway,guided:!!c.guide,speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
-        street:Math.hypot(target.x-corner[0],target.z-corner[1])<50?"Анрапетутян × Бузанда":museum?"Музей истории и Национальная галерея":byTree?"У главной ёлки":road.s.name,
+      const display={sliding:Math.abs(player.slip)>.14,museum,doorway,guided:!!c.guide,speed:Math.round(Math.abs(player.speed)*3.6),back:player.speed<-.1,
+        street:northPlace(target.x,target.z)|| (Math.hypot(target.x-corner[0],target.z-corner[1])<50?"Анрапетутян × Бузанда":museum?"Музей истории и Национальная галерея":byTree?"У главной ёлки":road.s.name),
         remaining:museum?(doorway?"У главного входа":"К арке музея — обойди фонтан сбоку"):byTree?"С Новым годом!":"До ёлки · "+distance+" м",
         close:Math.hypot(c.x-c.person.x,c.z-c.person.z)<4,peerParked:same&&!peer.foot&&Math.abs(peer.speed)<.5};
       if(Object.keys(display).some(name=>lastHud.current[name]!==display[name])){
@@ -246,6 +248,7 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
   });
   return <>
     <City quality={quality} c={c.world} phase={c.sky} still={still}/>
+    {!still&&!garage&&!postcard&&!passenger&&!foot&&<TireMist car={c}/>}
     <group ref={body}><Car model={c.model} driver={c} detail/></group>
     {guest>=0&&<group ref={guestCar}><Car model={guest%3} driver={peer} detail/></group>}
     {foot&&<group ref={person}><Suspense fallback={null}><Walker visit={visit} control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
@@ -311,7 +314,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   const offer=ride?.type==="offer",invited=offer&&ride.driver!==visit.role;
   const hasPeer=visit.driving&&(visit.place==="city"||visit.crossScene&&["home","garden","museum"].includes(visit.place));
   const cycle=()=>setLight(c.light=(c.light+1)%4);
-  const reset=()=>{c.keys={};c.guide=false;c.orbit=0;c.tilt=0};
+  const reset=()=>{c.keys={};c.slip=0;c.guide=false;c.previewYaw=null;c.orbit=0;c.tilt=0};
   function press(code){
     if(offer||passenger)return;
     c.keys[code]=true;
@@ -327,7 +330,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   function districtSpot(spot){
     relocate();
     Object.assign(c,spot(visit.vanik),{assist:false});
-    c.look=c.yaw;help(false);change(0);c.hash=null;
+    c.look=c.previewYaw??c.yaw;help(false);change(0);c.hash=null;
   }
   function enterMuseum(){
     if(!c.foot||ride||visit.pair||!nearDoor(c.person.x,c.person.z))return;
@@ -339,7 +342,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     if(!c.foot){
       c.speed=0;
       const x=c.x-Math.cos(c.yaw)*1.72,z=c.z-Math.sin(c.yaw)*1.72;
-      Object.assign(c.person,{x,z,yaw:Math.hypot(x,z)<65?Math.atan2(-x,z):c.yaw});
+      Object.assign(c.person,{x,z,yaw:Math.hypot(x,z)<65?Math.atan2(-x,z):c.previewYaw??c.yaw});
     }else if(Math.hypot(c.person.x-c.x,c.person.z-c.z)>4)return;
     if(!c.foot&&byMuseum(c.person.x,c.person.z)){
       const goal=galleryPath(c.person.x,c.person.z);
@@ -431,9 +434,10 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         {!ride&&<button onClick={getOut} disabled={hud.speed>1||foot&&!hud.close}>{foot?hud.close?"Сесть":"Подойди к авто":"Выйти"}</button>}
         {!ride&&hasPeer&&!foot&&<button disabled={hud.speed>1} onClick={()=>send({type:"offer"})}>Пригласить</button>}
       </div>
-      {!foot&&<div className="speed"><b>{hud.speed||0}</b> км/ч <em>{passenger?"Пассажир":hud.back?"R":assist?"D · Помощь":"D"}</em></div>}
+      {!foot&&<div className="speed"><b>{hud.speed||0}</b> км/ч <em>{passenger?"Пассажир":hud.sliding?"Дрифт":hud.back?"R":assist?"D · Помощь":"D"}</em></div>}
       {!passenger&&<>
         <div className="steer">{controls("left","Влево","‹")}{controls("right","Вправо","›")}</div>
+        {!foot&&<div className="drift-control">{controls("drift","Дрифт","Дрифт")}</div>}
         <div className="pedals">{controls("brake","Тормоз и задний ход",foot?"↓":"Тормоз")}{controls("gas","Вперёд",foot?"↑":"Газ")}</div>
       </>}
       {aboard&&visit.calls&&<div className="ride-romance">
@@ -452,7 +456,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     <dialog ref={options} className="visit-dialog road-menu">
       <h2>Поездка</h2>
       <button className="quality" onClick={changeQuality}>Графика · {presets[quality].title} ›</button>
-      <p>WASD или стрелки · Пробел — тормоз · C — камера · F — выйти или сесть. Потяни экран, чтобы осмотреться.</p>
+      <p>WASD или стрелки · Пробел — тормоз · C — камера · F — выйти или сесть. Потяни экран, чтобы осмотреться. От 20 км/ч удерживай Shift или «Дрифт» в повороте. Кнопка «Дрифт» поддерживает газ. Отпусти её, чтобы выровнять машину.</p>
       {!passenger&&<>
         <button onClick={cycle}>{lightNames[light]} ›</button>
         <button onClick={()=>help(c.assist=!c.assist)}>Помощь в поворотах · {assist?"вкл":"выкл"}</button>
@@ -466,6 +470,9 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       </button>}
       {!passenger&&!offer&&<button onClick={()=>districtSpot(parking)}>К Музею истории</button>}
       {!ride&&<>
+        <button onClick={()=>relocate(routeStart+12)}>Абовяна × Туманяна</button>
+        <button onClick={()=>districtSpot(male=>({...sample(-153+(male?7:0),-4.1),previewYaw:-1.02}))}>Кинотеатр «Москва» · площадь Азнавура</button>
+        <button onClick={()=>districtSpot(male=>({...sample(104+(male?7:0),4.5),previewYaw:2.62}))}>Северный проспект</button>
         <button onClick={()=>relocate(9)}>На улицу Абовяна</button>
         <button onClick={()=>relocate()}>К ёлке</button>
         <button onClick={()=>districtSpot(buzandStart)}>Анрапетутян × Бузанда</button>

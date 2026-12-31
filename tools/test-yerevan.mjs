@@ -84,3 +84,59 @@ test("a curb limits travel without forcing the nose back down the street",()=>{
   assert.equal(car.yaw,heading);
   assert.ok(nearest(car.x,car.z,true).dist<=6.61);
 });
+
+test("drift changes travel direction on both turns and grip returns on release",()=>{
+  for(const model of [0,1,2])for(const sign of [-1,1]){
+    const c={...spawn(false,65),model,speed:14};
+    const turn=sign===1?{right:true}:{left:true};
+    for(let i=0;i<15;i++)step(c,{...turn,drift:true,gas:true},1/60);
+    const {x,z}=c;
+    step(c,{...turn,drift:true,gas:true},1/60);
+    assert.ok(c.slip*sign>.23);
+    assert.ok(Math.abs(Math.sin(c.yaw-Math.atan2(c.x-x,z-c.z)-c.slip))<.001);
+    for(let i=0;i<60;i++)step(c,{},1/60);
+    assert.equal(c.slip,0);
+  }
+});
+test("reverse, parking speeds and emergency stop do not trigger drift",()=>{
+  for(const speed of [-6,3,15]){
+    const c={...spawn(false,65),model:0,speed};
+    step(c,{drift:true,left:true,stop:speed===15},1/60);
+    assert.equal(c.slip,0);
+  }
+});
+
+test("Abovyan lanterns, trees and parked cars stay outside driving clearance",async()=>{
+  const {avenueSites,parkingBays}=await import("../src/pages/yerevan/abovyan.mjs");
+  const sites=avenueSites();
+  assert.ok(sites.filter(s=>s.kind==="tree").length>20);
+  for(const {x,z} of sites){
+    const hit=nearest(x,z,false,true);
+    assert.ok(hit.dist>hit.s.width+.3);
+  }
+  for(const d of parkingBays){
+    for(const end of [-2.2,0,2.2]){
+      const {x,z}=sample(d+end,8.96);
+      const hit=nearest(x,z,false,true);
+      assert.ok(hit.dist>hit.s.width+1);
+    }
+  }
+});
+
+test("Tumanyan connects to the original drive and the two pedestrian areas",async()=>{
+  const {routeStart,northPlace}=await import("../src/pages/yerevan-road.mjs");
+  assert.ok(routeStart < -240);
+  assert.deepEqual([sample(0).x,sample(0).z],[-251,349]);
+  const c={...spawn(false,routeStart+12),model:0};
+  for(let i=0;i<1500&&nearest(c.x,c.z,true).d<35;i++)step(c,{gas:true,assist:true},1/60);
+  assert.ok(nearest(c.x,c.z,true).d>30);
+  for(const [d,side,x,z] of [[-153,-4.1,-380,453],[104,4.5,-165,307]]){
+    const p=sample(d,side);
+    assert.ok(northPlace(x,z));
+    for(let i=0;i<=100;i++){
+      const a=p.x+(x-p.x)*i/100,b=p.z+(z-p.z)*i/100;
+      assert.ok(canWalk(a,b),`blocked at ${a},${b}`);
+    }
+  }
+  assert.equal(canWalk(-365.6,438.3),false);
+});
