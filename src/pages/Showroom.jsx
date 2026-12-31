@@ -6,7 +6,7 @@ import {ToneMappingMode} from "postprocessing";
 import {enhanceVehicleMaterials} from "./automotive-materials.mjs";
 import * as T from "three";
 import {ProceduralCar} from "./YerevanCars.jsx";
-import {cars,classics,collection,touring} from "./vehicles.mjs";
+import {cars,classics,collection,touring,firstCollectionId} from "./vehicles.mjs";
 import {vehicles} from "../data/vehicles";
 import {GlbVehicle} from "./GlbVehicle";
 import "../styles/showroom.css";
@@ -87,7 +87,7 @@ function Studio(){
 
 function DisplayCar({model}){
   const car=useRef();
-  useLayoutEffect(()=>enhanceVehicleMaterials(car.current,{matteCarbon:model===classics.length}),[model]);
+  useLayoutEffect(()=>enhanceVehicleMaterials(car.current),[model]);
   return <group ref={car}><ProceduralCar model={model} detail studio/></group>;
 }
 
@@ -146,7 +146,7 @@ function Profile({car}){
 export function GaragePanel({model,select,outdoor,toggle,cycle,light,depart,preview,setPreview}){
   const active=useRef();
   const classic=model<classics.length;
-  const list=classic?classics:[...collection,...touring],first=classic?0:classics.length;
+  const list=classic?classics:[...collection,...touring],first=classic?0:firstCollectionId;
   const car=cars[model],index=model-first;
   function move(dir){select(first+(index+dir+list.length)%list.length)}
   useEffect(()=>{
@@ -186,7 +186,7 @@ export function GaragePanel({model,select,outdoor,toggle,cycle,light,depart,prev
         <button aria-label="Следующая машина" onClick={()=>move(1)}>›</button>
       </div>
       <div className="auto-start">
-        <button onClick={()=>select(classic?classics.length:0)}>{classic?"Коллекция":"Классика"}</button>
+        <button onClick={()=>select(classic?firstCollectionId:0)}>{classic?"Коллекция":"Классика"}</button>
         <button onClick={cycle} title="Освещение в городе">{["◐ Смена дня","☀ Закат","☾ Ночь","☼ День"][light]}</button>
         <button className="primary depart" onClick={depart}>Поехали　→</button>
       </div>

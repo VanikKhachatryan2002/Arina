@@ -7,7 +7,7 @@ import {presets} from "./yerevan/Center.jsx";
 import {focusDisplay} from "./yerevan/Nork.jsx";
 import {SquareFireworks,showSeconds} from "./NewYearSky.jsx";
 import {Showroom,GaragePanel} from "./Showroom.jsx";
-import {classics} from "./vehicles.mjs";
+import {classics,firstCollectionId} from "./vehicles.mjs";
 import {trafficModels} from "../data/vehicles";
 import {City} from "./YerevanCity.jsx";
 import {Car,TireMist} from "./YerevanCars.jsx";
@@ -24,7 +24,7 @@ const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left
 const clock=()=>Date.now()/1000;
 function newCar(vanik){
   const car=spawn(vanik);
-  return {...car,model:classics.length,keys:{},assist:true,light:2,foot:false,person:{...car},
+  return {...car,model:firstCollectionId,keys:{},assist:true,light:2,foot:false,person:{...car},
     walker:{speed:0,phase:0,place:"city"},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:-1}};
 }
 function motor(){
@@ -81,7 +81,7 @@ function remote(c,p,dt){
   const [x,z,yaw,speed,model,px,pz,turn,foot,brake,light]=p;
   const f=Math.hypot(x-c.x,z-c.z)>14?1:1-Math.exp(-14*dt);
   c.x+=(x-c.x)*f;c.z+=(z-c.z)*f;c.yaw+=delta(c.yaw,yaw)*f;
-  c.speed=speed;c.model=model;c.light=light;c.brake=!!brake;
+  c.speed=speed;c.model=model===3?firstCollectionId:model;c.light=light;c.brake=!!brake;
   if(!c.foot)Object.assign(c.person,{x:px,z:pz,yaw:turn});
   c.foot=!!foot;
   const a=c.person;
@@ -111,7 +111,7 @@ function walk(c,dt){
   c.walker.speed=Math.min(2,Math.abs(speed)/2.9);c.walker.phase+=dt*speed*(fast?3.24:4.4);
 }
 function Occupants({model,visit,driver,both}){
-  const [x,y,z]=cars[model].seat||[.39,model===3?.29:.48,0];
+  const [x,y,z]=cars[model].seat||[.39,.48,0];
   return <>
     <group position={[-x,y,z]}><AvatarRig seated vanik={driver} visit={visit}/></group>
     {both&&<group position={[x,y,z]}><AvatarRig seated vanik={!driver} visit={visit}/></group>}

@@ -1,10 +1,10 @@
 // Keep this order aligned with the stable multiplayer IDs in pages/vehicles.mjs.
-// All twelve source models were inspected facing +Z. The game travels toward -Z.
+// The source models face +Z. The game travels toward -Z.
 export const vehicles = [
   "blue-sports-car.glb",
   "silver-sedan-car.glb",
   "mint-drivable-white-suv.glb",
-  "vulkan.glb",
+  "cyberpunk-sports-car.glb", // Legacy ID 3 mirrors the new default.
   "cyberpunk-sports-car.glb",
   "electric-hypercar.glb",
   "mint-drivable-white-luxury-suv.glb",

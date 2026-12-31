@@ -6,7 +6,6 @@ export const classics=[
 ];
 // Dimensions in metres, game speeds in m/s. Cabin stations are fractions of half-length.
 export const collection=[
-  {title:"Вулкан",kind:"Карбоновый гиперкар",paint:"#34373e",accent:"#ff7426",top:35,power:10.2,slip:.71,height:1.14,length:4.66,width:2.06,radius:.362,belt:.76,nose:.52,cabin:[-.64,-.16,.16,.71]},
   {title:"Альпина",kind:"Киберспорткар",paint:"#271b37",top:32,power:8.6,slip:.61,height:1.46,length:4.91,width:1.92,radius:.347,belt:.97,nose:.79,cabin:[-.53,-.19,.35,.77]},
   {title:"Гранат",kind:"Электрический гиперкар",paint:"#edf1f2",top:31,power:9.1,slip:.53,height:1.51,length:4.99,width:1.96,radius:.36,belt:1,nose:.8,cabin:[-.61,-.22,.26,.86]},
   {title:"Базальт",kind:"Премиальный внедорожник",paint:"#efefef",top:26,power:6.2,slip:.4,height:1.99,length:4.7,width:1.97,radius:.43,belt:1.23,nose:1.21,cabin:[-.44,-.32,.91,.98]},
@@ -22,4 +21,6 @@ export const touring=[
   {title:"Пожарная",kind:"Пожарная машина",paint:"#ce2425",top:21,power:4.8,height:3.18,length:7.2,width:2.61,slip:.4,seat:[.58,1.34,-2.36]},
   {title:"Скорая",kind:"Скорая помощь",paint:"#c92528",top:27,power:6.4,height:2.55,length:6,width:2.44,slip:.42,seat:[.51,.86,-1.32]}
 ];
-export const cars=[...classics,...collection,...touring];
+// Keep retired wire ID 3 as an alias so existing clients keep the same car IDs.
+export const firstCollectionId=classics.length+1;
+export const cars=[...classics,collection[0],...collection,...touring];

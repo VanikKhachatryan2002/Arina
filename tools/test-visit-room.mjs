@@ -378,7 +378,8 @@ test("Republic Square offers the other city visitor an optional fireworks view",
 
 test("the full garage is shared and invalid vehicle indices are rejected",async t=>{
   const {cars,collection}=await import("../src/pages/vehicles.mjs");
-  assert.equal(collection.length,7);
+  assert.equal(collection.length,6);
+  assert.equal(cars[3],collection[0]);
   const {a,v}=visitors(t);
   for(const model of cars.keys()){
     const pose=roadFrame.pose.slice();

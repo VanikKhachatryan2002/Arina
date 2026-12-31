@@ -26,12 +26,10 @@ function measure(scene){
   return result;
 }
 
-function finish(source,preset,vulkan,wheel){
+function finish(source,preset,wheel){
   const m=new MeshPhysicalMaterial();
   if(!source?.map){
-    m.setValues(vulkan
-      ? {color:"#2b2e33",metalness:.45,roughness:.42,clearcoat:.35,clearcoatRoughness:.25,envMapIntensity:1.4}
-      : {color:preset.paint,metalness:.62,roughness:.21,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.4});
+    m.setValues({color:preset.paint,metalness:.62,roughness:.21,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.4});
   }else{
     // Preserve glTF base color, normal and packed roughness/metalness maps.
     const defines=m.defines;
@@ -46,14 +44,14 @@ function finish(source,preset,vulkan,wheel){
   return m;
 }
 
-export function prepareShowroomModel(scene,preset,vulkan=false,reverse=false){
+export function prepareShowroomModel(scene,preset,reverse=false){
   const {offset,length,alongX}=measure(scene);
   const root=new Group(),centered=new Group();
   centered.position.copy(offset);
   centered.add(clone(scene));
   root.add(centered);
   root.rotation.y=(alongX?Math.PI/2:0)+(reverse?Math.PI:0);
-  root.scale.setScalar((preset.seat?preset.length:vulkan?4.6:Math.min(4.9,Math.max(4.5,preset.length??4.6)))/length);
+  root.scale.setScalar((preset.seat?preset.length:Math.min(4.9,Math.max(4.5,preset.length??4.6)))/length);
   if(!finishes.has(scene))finishes.set(scene,new Map());
   const materials=finishes.get(scene),wheels=[],steering=[];
   root.traverse(child=>{
@@ -63,8 +61,8 @@ export function prepareShowroomModel(scene,preset,vulkan=false,reverse=false){
     if(wheel)wheels.push(child);
     child.castShadow=child.receiveShadow=true;
     const replace=source=>{
-      const key=[source.uuid,wheel,vulkan,source.map?"":preset.paint].join(":");
-      if(!materials.has(key))materials.set(key,finish(source,preset,vulkan,wheel));
+      const key=[source.uuid,wheel,source.map?"":preset.paint].join(":");
+      if(!materials.has(key))materials.set(key,finish(source,preset,wheel));
       return materials.get(key);
     };
     child.material=Array.isArray(child.material)?child.material.map(replace):replace(child.material);

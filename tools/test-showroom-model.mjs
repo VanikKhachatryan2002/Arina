@@ -1,51 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {NodeIO} from "@gltf-transform/core";
+import {KHRDracoMeshCompression} from "@gltf-transform/extensions";
 import * as T from "three";
 import draco from "draco3d";
-import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {cars,firstCollectionId} from "../src/pages/vehicles.mjs";
 import {prepareShowroomModel,disposeFinishes} from "../src/pages/showroom-model.mjs";
 
-function checkFit(root){
+function checkFit(root,length=4.6){
   const box=new T.Box3().setFromObject(root,true);
   const center=box.getCenter(new T.Vector3());
   const longest=Math.max(...box.getSize(new T.Vector3()).toArray());
-  for(const error of [center.x,center.z,box.min.y,longest-4.6])assert.ok(Math.abs(error)<1e-6);
+  for(const error of [center.x,center.z,box.min.y,longest-length])assert.ok(Math.abs(error)<1e-6);
 }
 
-test("Vulkan GLB has grounded geometry, normals and carbon paint",async()=>{
-  const bytes=readFileSync(new URL("../public/models/vulkan.glb",import.meta.url));
-  // Node has no Web Workers. Decode the actual compressed positions and indices
-  // with the native Node entry point of the same Draco codec.
-  const lib=await draco.createDecoderModule({});
-  const loader=new GLTFLoader().setDRACOLoader({
-    preload(){},
-    decodeDracoFile(data,done,ids){
-      const decoder=new lib.Decoder(),mesh=new lib.Mesh(),array=new lib.DracoFloat32Array(),face=new lib.DracoInt32Array();
-      try{
-        const result=decoder.DecodeArrayToMesh(new Int8Array(data),data.byteLength,mesh);
-        assert.ok(result.ok(),result.error_msg());
-        const geometry=new T.BufferGeometry();
-        const attr=decoder.GetAttributeByUniqueId(mesh,ids.position);
-        decoder.GetAttributeFloatForAllPoints(mesh,attr,array);
-        const positions=new Float32Array(mesh.num_points()*3);
-        for(let i=0;i<positions.length;i++)positions[i]=array.GetValue(i);
-        geometry.setAttribute("position",new T.BufferAttribute(positions,3));
-        const indices=new Uint32Array(mesh.num_faces()*3);
-        for(let i=0;i<mesh.num_faces();i++){
-          decoder.GetFaceFromMesh(mesh,i,face);
-          for(let k=0;k<3;k++)indices[i*3+k]=face.GetValue(k);
-        }
-        geometry.setIndex(new T.BufferAttribute(indices,1));
-        done(geometry);
-      }finally{
-        for(const resource of [face,array,mesh,decoder])lib.destroy(resource);
-      }
-    }
+test("the default sports car decodes, grounds, and generates missing normals",async()=>{
+  const io=new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
+    "draco3d.decoder":await draco.createDecoderModule({})
   });
-  const {scene}=await loader.parseAsync(Uint8Array.from(bytes).buffer,"");
-  const unit=prepareShowroomModel(scene,{},true);
-  checkFit(unit.root);
+  const doc=await io.read("public/models/cyberpunk-sports-car.glb");
+  const scene=new T.Group();
+  for(const mesh of doc.getRoot().listMeshes()){
+    for(const primitive of mesh.listPrimitives()){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute("position",new T.BufferAttribute(primitive.getAttribute("POSITION").getArray(),3));
+      geometry.setIndex(new T.BufferAttribute(primitive.getIndices().getArray(),1));
+      scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial()));
+    }
+  }
+  const preset=cars[firstCollectionId];
+  const unit=prepareShowroomModel(scene,preset,true);
+  checkFit(unit.root,4.9);
   unit.root.traverse(mesh=>{
     if(!mesh.isMesh)return;
     assert.ok(mesh.castShadow && mesh.receiveShadow);
@@ -53,7 +38,7 @@ test("Vulkan GLB has grounded geometry, normals and carbon paint",async()=>{
     const m=mesh.material;
     assert.ok(m.isMeshPhysicalMaterial);
     assert.deepEqual([m.color.getHex(),m.metalness,m.roughness,m.clearcoat,m.clearcoatRoughness,m.envMapIntensity],
-      [0x2b2e33,.45,.42,.35,.25,1.4]);
+      [new T.Color(preset.paint).getHex(),.62,.21,1,.05,1.4]);
   });
   unit.dispose();
 });

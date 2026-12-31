@@ -23,7 +23,7 @@ function Instance({model,preview,driver}:Omit<Props,"fallback">){
   const entry=vehicles[model];
   const file=preview||entry.file;
   const {scene}=useModel(modelUrl(file));
-  const unit=useMemo(()=>prepareShowroomModel(scene,cars[model],file==="vulkan.glb",!preview&&entry.reverse),
+  const unit=useMemo(()=>prepareShowroomModel(scene,cars[model],!preview&&entry.reverse),
     [scene,model,file,entry,preview]);
   useEffect(()=>()=>unit.dispose(),[unit]);
   useFrame((_,dt)=>{
