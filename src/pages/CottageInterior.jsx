@@ -74,7 +74,7 @@ function Stove({brick,still}){
   </group>;
 }
 
-function Glass({forest,night,still,frost}){
+function Glass({forest,night,still,frost,showSky}){
   const flakes=useRef(),drapes=useRef();
   const snow=useMemo(()=>Float32Array.from({length:2400},(_,i)=>Math.random()*[9,7,2][i%3]-[4.5,0,0][i%3]),[]);
   useFrame(({clock})=>{
@@ -88,6 +88,7 @@ function Glass({forest,night,still,frost}){
     attr.needsUpdate=true;
   });
   return <group position={[.59,0,-5.55]}>
+    <group visible={!showSky}>
     <mesh position={[0,1.9,-.12]}>
       <planeGeometry args={[5.8,4.3]}/>
       <meshBasicMaterial color={night?"#243e70":"#9dc8f2"}/>
@@ -101,6 +102,7 @@ function Glass({forest,night,still,frost}){
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[snow,3]}/></bufferGeometry>
       <pointsMaterial size={.022} color="#ffffff" transparent opacity={.83}/>
     </points>
+    </group>
     {many(5,i=><Box p={[(i-2)*1.39,1.92,.15]} s={[.073,3.84,.14]}/>)}
     {[.28,2.88,3.82].map(y=><Box key={y} p={[0,y,.16]} s={[5.7,.09,.14]}/>)}
     <Box p={[0,.24,.21]} s={[5.85,.15,.45]} round={.03}/>
@@ -204,7 +206,7 @@ function FurnitureSet({knit,oak,lamps}){
   </>;
 }
 
-export default function CottageInterior({night,lamps,drink,still,frost}){
+export default function CottageInterior({night,lamps,drink,still,frost,showSky}){
   const images=useLoader(THREE.TextureLoader,["cottage/planks.jpg","cottage/hearth.jpg","cottage/knit.jpg","garden/forest.jpg","garden/oak.jpg"].map(n=>base+n));
   const maps=useMemo(()=>images.map((img,i)=>{
     const map=img.clone();
@@ -237,7 +239,7 @@ export default function CottageInterior({night,lamps,drink,still,frost}){
     <Box p={[-3.46,.009,-2.3]} s={[4.24,.017,3.68]} map={knit} c="#a13d43"/>
     <Box p={[3.93,.009,-3.18]} s={[3.43,.016,2.99]} map={knit} c="#618185"/>
     <Box p={[.59,4.05,-5.54]} s={[5.72,.3,.22]} map={oak}/>
-    <Glass {...{forest,night,still,frost}}/>
+    <Glass {...{forest,night,still,frost,showSky}}/>
     <Stove {...{brick,still}}/>
     <Kitchen {...{oak,drink,still}}/>
     <FurnitureSet {...{knit,oak,lamps}}/>

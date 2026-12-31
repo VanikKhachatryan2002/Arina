@@ -338,3 +338,59 @@ test("window and drinks use validated room state and disappear when both leave",
   assert.equal(again.messages[0].drink,null);
   assert.equal(again.messages.length,1);
 });
+
+test("holiday decorations require being home, synchronize and reset when empty",t=>{
+  const join=setup(t),a=join("arina","alpha");
+  const decorate={type:"festive",key:"ornaments"};
+  a.send(decorate);
+  assert.equal(a.messages.at(-1).type,"joined");
+  a.send({type:"pose",pose:Array(14).fill(0),place:"home"});
+  a.send(decorate);
+  const v=join("vanik","beta");
+  assert.equal(v.messages[0].festive.ornaments,1);
+  a.send({type:"festive",key:"blanket"});
+  assert.equal(v.messages.at(-1).festive.blanket,true);
+  a.send({type:"festive",key:"present"});
+  assert.equal(v.messages.at(-1).key,"blanket");
+  a.send({type:"festive",key:"candle"});
+  assert.equal(v.messages.at(-1).key,"blanket");
+  v.send({type:"pose",pose:Array(14).fill(0),place:"home"});
+  a.send({type:"festive",key:"present"});
+  assert.equal(v.messages.at(-1).from,"arina");
+  assert.equal(v.messages.at(-1).key,"present");
+  v.send({type:"festive",key:"water"});
+  assert.equal(a.messages.at(-1).festive.rose,true);
+  a.end();v.end();
+  assert.equal(join("arina","alpha").messages[0].festive.ornaments,0);
+});
+
+test("Republic Square offers the other city visitor an optional fireworks view",t=>{
+  const {a,v}=visitors(t);
+  const launch={type:"festive",key:"square"};
+  v.send(roadFrame);
+  v.send(launch);
+  assert.notEqual(a.messages.at(-1).type,"squareSalute");
+  a.send(roadFrame);
+  v.send(launch);
+  assert.deepEqual(a.messages.at(-1),{type:"squareSalute"});
+  assert.notEqual(v.messages.at(-1).type,"squareSalute");
+});
+
+test("the full garage is shared and invalid vehicle indices are rejected",async t=>{
+  const {cars,collection}=await import("../src/pages/vehicles.mjs");
+  assert.equal(collection.length,7);
+  const {a,v}=visitors(t);
+  for(const model of cars.keys()){
+    const pose=roadFrame.pose.slice();
+    pose[4]=model;
+    v.send({type:"drive",pose});
+    assert.equal(a.messages.at(-1).pose[4],model);
+  }
+  const count=a.messages.length;
+  for(const model of [-1,.5,cars.length]){
+    const pose=roadFrame.pose.slice();
+    pose[4]=model;
+    v.send({type:"drive",pose});
+  }
+  assert.equal(a.messages.length,count);
+});

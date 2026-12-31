@@ -145,3 +145,9 @@
   .drive .drift-control{bottom:var(--base);right:calc(3% + 2 * clamp(64px,8vw,86px) + 19px)}
   .drive button.drift{width:70px;height:58px;font-size:12px}
 }
+
+.drive button.square-launch {background:linear-gradient(120deg,#803859,#362445);border-color:#ffd18b;color:#ffebbf}
+.square-show {justify-content:space-between;background:linear-gradient(transparent 62%,#050619df)}
+.square-wish {margin-bottom:2vh;color:#ffefcc;font:clamp(22px,min(6vw,5vh),48px)/1.24 Georgia,serif;text-shadow:0 1px 5px #04071d,0 0 16px #58102c;animation:square-wish 18s both}
+.square-wish i {display:block;font-size:.58em;color:#ffd09d}
+@keyframes square-wish {0%,30%,100%{opacity:0}40%,93%{opacity:1}}

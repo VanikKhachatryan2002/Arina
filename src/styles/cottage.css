@@ -1,3 +1,15 @@
+.cottage .home-movement {
+  position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));
+  display:grid;gap:8px;justify-items:center
+}
+.cottage .home-movement .stick {position:static}
+.cottage .home-movement .pace-switch {width:100%;height:46px}
+@media(max-width:680px){
+  .cottage.walk .emote-open {
+    left:max(22px,env(safe-area-inset-left));transform:none;width:112px;
+    bottom:calc(max(24px,env(safe-area-inset-bottom)) + 174px)
+  }
+}
 .cottage .home-actions {
   position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));
   display:grid;gap:8px;justify-items:end;max-width:min(250px,52vw)
@@ -39,3 +51,17 @@
 .cottage .guide .join-rest {display:block;margin:5px auto;pointer-events:auto;background:#60374e}
 .cottage .quiet button {pointer-events:auto}
 .cottage.walk:has(.quiet) .emote-notice{bottom:26%}
+
+.cottage-menu button.show-start {background:linear-gradient(125deg,#643450,#272450);color:#ffdfa8;border-color:#f6bb83}
+.sky-show {position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 68%,#040821a8);animation:sky-entry .75s ease-out}
+.sky-show button {position:absolute;pointer-events:auto;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}
+.sky-greeting {
+  position:absolute;bottom:max(6%,env(safe-area-inset-bottom));width:100%;text-align:center;
+  color:#fff3d9;text-shadow:0 1px 8px #040722,0 0 22px #ff997c99;
+  font:normal clamp(23px,min(7vw,5.6dvh),54px)/1.25 Georgia,serif;
+  animation:sky-letter 18s both
+}
+.sky-greeting span,.sky-greeting i {display:block;color:#ffd09a;font-size:.55em;line-height:1.6}
+.sky-greeting span {letter-spacing:.22em}
+@keyframes sky-letter {0%,31%,97%,100%{opacity:0}40%,91%{opacity:1}}
+@keyframes sky-entry {from{background-color:#090d28}}

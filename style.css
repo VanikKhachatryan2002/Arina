@@ -713,3 +713,6 @@
 }
 .winter-gift span[aria-hidden] {font-size: 23px; color: #ffe2af}
 .btn.winter-gift:focus-visible {outline: 3px solid #594c90; outline-offset: 3px}
+
+.btn.winter-gift.nye-link {background:linear-gradient(115deg,#102542,#23504e);border:1px solid #e3bd79;color:#fff1cf}
+.nye-link span:first-child {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid #ffdfad;background:radial-gradient(circle at 26% 18%,#fffd,#bcddff44 18%,transparent 55%);box-shadow:0 7px 0 -4px #edc180}

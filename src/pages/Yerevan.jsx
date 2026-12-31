@@ -4,6 +4,9 @@ import * as T from "three";
 import {byMuseum,nearDoor,galleryPath,galleryFront,parking,outsideGallery,buzandStart,corner} from "./yerevan-places.mjs";
 import {presets} from "./yerevan/Center.jsx";
 import {focusDisplay} from "./yerevan/Nork.jsx";
+import {SquareFireworks,showSeconds} from "./NewYearSky.jsx";
+import {Showroom,GaragePanel} from "./Showroom.jsx";
+import {classics} from "./vehicles.mjs";
 import {City} from "./YerevanCity.jsx";
 import {Car,TireMist} from "./YerevanCars.jsx";
 import {together} from "./paired-motion.mjs";
@@ -20,7 +23,7 @@ const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left
 const clock=()=>Date.now()/1000;
 function newCar(vanik){
   const car=spawn(vanik);
-  return {...car,model:vanik?1:0,keys:{},assist:true,light:2,foot:false,person:{...car},
+  return {...car,model:classics.length,keys:{},assist:true,light:2,foot:false,person:{...car},
     walker:{speed:0,phase:0,place:"city"},last:0,look:car.yaw,world:{x:car.x,z:car.z},sky:{current:-1}};
 }
 function motor(){
@@ -115,7 +118,7 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     const time=clock(),msg=visit.peer.current;
     const same=visit.driving&&msg?.place==="city";
     if(same)remote(peer,msg.pose,dt);
-    const next=same?peer.model+3*Number(peer.foot):-1;
+    const next=same?peer.model+cars.length*Number(peer.foot):-1;
     if(next!==guest)setGuest(next);
     const player=passenger&&same?peer:c;
     const target=player.foot?player.person:player;
@@ -167,15 +170,19 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
         for(let i=0;i<n;i++)step(c,input,dt/n,rivals);
       }
       if(visit.driving&&time-c.last>.067){
-        const pose=packet(c),hash=pose.join();
+        const pose=packet(c);
+        // Older room deployments only relay the three classic vehicle IDs.
+        if(c.model>=visit.vehicleCount)pose[4]=[0,1,1,2,2,2,0][c.model-classics.length];
+        const hash=pose.join();
         if(c.hash!==hash){visit.send({type:"drive",pose});c.hash=hash}
         c.last=time;
       }
     }
     if(garage&&visit.driving&&c.hash){visit.send({type:"roadExit"});c.hash=null}
-    c.world.x=postcard?-32:target.x;c.world.z=postcard?92:target.z;
+    const fireworks=postcard===4;
+    c.world.x=fireworks?49:postcard?-32:target.x;c.world.z=fireworks?-48:postcard?92:target.z;
     const cycle=Math.sin(time*Math.PI/150);
-    c.sky.current=postcard?[0,0,-1,1][postcard]:damp(c.sky.current,[cycle,0,-1,1][player.light],1.8,dt);
+    c.sky.current=postcard?[0,0,-1,1,-1][postcard]:damp(c.sky.current,[cycle,0,-1,1][player.light],1.8,dt);
     place(body.current,c);place(guestCar.current,peer);
     if(!dance){
       place(person.current,c.person);
@@ -217,11 +224,15 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     }
     if(!dance)camera.lookAt(focus.current);
     else cam.current.copy(camera.position);
-    if(postcard){
+    if(fireworks){
+      const sweep=still?0:Math.sin((performance.now()-c.salute)/1000*Math.PI/showSeconds);
+      camera.position.set(49+6*sweep,27+4*sweep,-48+6*sweep);
+      camera.lookAt(-106,65+4*sweep,95);
+    }else if(postcard){
       camera.position.set(-32,2.45,92);
       camera.lookAt(-132,narrow?15:19,narrow?52:45);
     }
-    const fov=postcard?(zoomed?focusDisplay(camera):narrow?46:44):56;
+    const fov=fireworks?52:postcard?(zoomed?focusDisplay(camera):narrow?46:44):56;
     if(camera.fov!==fov){
       camera.fov=fov;
       camera.updateProjectionMatrix();
@@ -247,12 +258,13 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     }
   });
   return <>
+    {postcard===4&&<SquareFireworks start={c.salute} still={still}/>}
     <City quality={quality} c={c.world} phase={c.sky} still={still}/>
     {!still&&!garage&&!postcard&&!passenger&&!foot&&<TireMist car={c}/>}
     <group ref={body}><Car model={c.model} driver={c} detail/></group>
-    {guest>=0&&<group ref={guestCar}><Car model={guest%3} driver={peer} detail/></group>}
+    {guest>=0&&<group ref={guestCar}><Car model={guest%cars.length} driver={peer} detail/></group>}
     {foot&&<group ref={person}><Suspense fallback={null}><Walker visit={visit} control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
-    {guest>=3&&<group ref={guestPerson}><Suspense fallback={null}><Walker visit={visit} control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
+    {guest>=cars.length&&<group ref={guestPerson}><Suspense fallback={null}><Walker visit={visit} control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
     {paint.map((color,i)=><group key={color} ref={g=>{pool.current[i]=g}}><Car model={i%3} paint={color}/></group>)}
   </>;
 }
@@ -292,7 +304,13 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   const [zoomed,zoom]=useState(false);
   const [postcard,showTower]=useState(0);
   useEffect(()=>{if(visit.pair||visit.call||visit.ride?.type==="offer")showTower(0)},[visit.pair,visit.call,visit.ride]);
+  useEffect(()=>{
+    if(postcard!==4)return;
+    const id=setTimeout(()=>showTower(0),showSeconds*1000-(performance.now()-c.salute));
+    return ()=>clearTimeout(id);
+  },[postcard,c]);
   const [garage,park]=useState(!boarding&&!returning&&!c.foot),[view,change]=useState(0),[guest,setGuest]=useState(-1);
+  const [outdoor,toggle]=useState(false);
   const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
   const [quality,setQuality]=useState(()=>{
     try{
@@ -315,6 +333,17 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   const hasPeer=visit.driving&&(visit.place==="city"||visit.crossScene&&["home","garden","museum"].includes(visit.place));
   const cycle=()=>setLight(c.light=(c.light+1)%4);
   const reset=()=>{c.keys={};c.slip=0;c.guide=false;c.previewYaw=null;c.orbit=0;c.tilt=0};
+  function launch(){
+    reset();c.speed=0;
+    options.current.close();
+    const now=performance.now();
+    const joining=visit.squareSalute&&now-visit.squareSalute<11500;
+    c.salute=joining?visit.squareSalute:now;
+    c.delay=(c.salute-now)/1000;
+    visit.inviteToSquare(0);
+    if(!joining&&visit.seasonal)send({type:"festive",key:"square"});
+    showTower(4);
+  }
   function press(code){
     if(offer||passenger)return;
     c.keys[code]=true;
@@ -374,8 +403,8 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   useEffect(()=>{if(offer||visit.call){reset();c.speed=0}},[offer,visit.call]);
   useEffect(()=>()=>{c.audio?.close();if(visit.driving)send({type:"roadExit"})},[c,send,visit.driving]);
   const controls=(code,label,symbol)=><Pedal {...{c,code,label,press}}>{symbol}</Pedal>;
-  return <section className={"drive"+(postcard?" tower-view":"")+(garage?" garage":"")} aria-label="Поездка по Еревану">
-    <div className="drive-scene" onPointerDown={e=>{c.drag=e.clientX;c.dragY=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}}
+  return <section className={"drive"+(postcard?" tower-view":"")+(garage?" autosalon":"")} aria-label="Поездка по Еревану">
+    <div className="drive-scene" onPointerDown={e=>{if(garage)return;c.drag=e.clientX;c.dragY=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerMove={e=>{
         if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
         c.orbit=(e.clientX-c.drag)*.009;
@@ -383,10 +412,15 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       }}
       onLostPointerCapture={()=>{c.orbit=0;c.tilt=0}}>
       <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,presets[quality].dpr]} gl={{antialias:true}} onCreated={({gl})=>{gl.shadowMap.type=T.PCFShadowMap}}>
-        <World {...{zoomed,postcard,quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>
+        {garage?<Showroom model={model} outdoor={outdoor}/>:
+          <World {...{zoomed,postcard,quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>}
       </Canvas>
     </div>
-    {postcard!==0&&<div className="tower-card">
+    {postcard===4&&<div className="tower-card square-show">
+      <button onClick={()=>showTower(0)}>← Вернуться</button>
+      <div className="square-wish" style={{animationDelay:c.delay+"s"}}>С Новым годом, Арина!<i>С теплом, Ваник ♡　·　2027</i></div>
+    </div>}
+    {postcard!==0&&postcard!==4&&<div className="tower-card">
       <button onClick={()=>showTower(0)}>← Вернуться</button>
       <button className="tower-zoom" aria-pressed={zoomed} onClick={()=>zoom(!zoomed)}
         aria-description="Vanik + Arina = Love ♥">
@@ -403,19 +437,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       <VisitButton visit={visit} onOpen={reset}/>
       {!garage&&<button onClick={()=>{reset();c.speed=0;options.current.showModal()}} aria-label="Настройки поездки">☰</button>}
     </div>
-    {garage?<div className="garage-card">
-      <div className="route-tag">✦　Новый год на площади Республики</div>
-      <h1>Наш Ереван</h1>
-      <div className="garage-select">
-        {cars.map((car,i)=><button key={i} onClick={()=>choose(c.model=i)} aria-pressed={i===model}>
-          <i style={{background:car.paint}}/>{car.title}
-        </button>)}
-      </div>
-      <button className="time-choice" onClick={cycle}>{["◐","☀","☾","☼"][light]}　{lightNames[light]}　›</button>
-      <button className="primary depart" onClick={()=>park(false)}>Поехали　→</button>
-      <p>Центр города · до {Math.round(cars[model].top*3.6)} км/ч</p>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Карта © OpenStreetMap contributors · ODbL</a>
-    </div>:<>
+    {garage?<GaragePanel {...{model,outdoor,toggle,cycle,light}} select={i=>choose(c.model=i)} depart={()=>park(false)}/>:<>
       <div className="drive-route"><strong>{hud.street}</strong>
         <div>{hud.remaining}</div>
       </div>
@@ -427,6 +449,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         <Emotions place="city" visit={visit} stop={reset}/>
       </div>}
       <div className="drive-tools">
+        {!offer&&!visit.pair&&!visit.call&&<button className="square-launch" onClick={launch}>{visit.squareSalute?"✧ Смотреть вместе":"✧ Салют"}</button>}
         {!foot&&<button aria-label="Сменить камеру" onClick={()=>change((view+1)%3)}>◉　{["Сзади","Сверху","Капот"][view]}</button>}
         {!ride&&hud.museum&&foot&&!hud.doorway&&<button onClick={()=>{
           c.keys={};c.guide=!c.guide;
@@ -455,6 +478,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
     </>}
     <dialog ref={options} className="visit-dialog road-menu">
       <h2>Поездка</h2>
+      {!offer&&!visit.pair&&!visit.call&&<button className="square-launch" onClick={launch}>✧ Салют над площадью Республики</button>}
       <button className="quality" onClick={changeQuality}>Графика · {presets[quality].title} ›</button>
       <p>WASD или стрелки · Пробел — тормоз · C — камера · F — выйти или сесть. Потяни экран, чтобы осмотреться. От 20 км/ч удерживай Shift или «Дрифт» в повороте. Кнопка «Дрифт» поддерживает газ. Отпусти её, чтобы выровнять машину.</p>
       {!passenger&&<>
@@ -477,7 +501,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         <button onClick={()=>relocate()}>К ёлке</button>
         <button onClick={()=>districtSpot(buzandStart)}>Анрапетутян × Бузанда</button>
         <button onClick={()=>relocate(nearest(c.x,c.z,true).d)}>На маршрут</button>
-        <button onClick={()=>{relocate();park(true)}}>Сменить машину</button>
+        <button onClick={()=>{relocate();if(visit.driving)send({type:'roadExit'});park(true)}}>Сменить машину</button>
       </>}
       <button className="primary" onClick={()=>options.current.close()}>Продолжить</button>
     </dialog>

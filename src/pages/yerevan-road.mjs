@@ -4,11 +4,8 @@ import north from "./abovyan-north.json" with {type:"json"};
 import data from "./yerevan-map.json" with {type:"json"};
 import {CatmullRomCurve3,Vector3,MathUtils} from "three";
 
-export const cars=[
-  {title:"Купе",paint:"#bb263d",top:34,power:9.5,height:1.36,length:4.54},
-  {title:"Седан",paint:"#23466e",top:30,power:7.8,height:1.5,length:4.88},
-  {title:"Внедорожник",paint:"#ede3c9",top:27,power:6.8,height:1.83,length:4.78}
-];
+import {cars} from "./vehicles.mjs";
+export {cars};
 export const {clamp,lerp,damp}=MathUtils;
 export const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const route=[],roads=[],stops=[];
@@ -144,7 +141,7 @@ export function step(c,input,dt,obstacles=[]){
   // Rear grip breaks only on a deliberate forward turn. The SUV stays planted longer.
   const sliding=!!input.drift&&!input.stop&&!input.brake&&c.speed>5.5;
   const grip=clamp((c.speed-5.5)/6,0,1);
-  const targetSlip=sliding?turn*grip*[.68,.57,.44][c.model]:0;
+  const targetSlip=sliding?turn*grip*spec.slip:0;
   c.slip=c.speed<2||input.stop?0:damp(c.slip||0,targetSlip,sliding?5.4:7.8,dt);
   if(Math.abs(c.slip)<.001)c.slip=0;
   c.speed*=Math.exp(-Math.abs(c.slip)*.34*dt);

@@ -76,7 +76,6 @@ dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
   padding:10px 16px;font:14px/1.45 system-ui;min-height:42px;cursor:pointer;touch-action:manipulation;
 }
 .pace-switch[aria-pressed=true]{background:#f1ce99;color:#392436}
-.cottage .pace-switch{position:absolute;bottom:calc(75px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5}
 .gallery-actions,.street-actions{position:absolute;z-index:12;display:flex;align-items:center;gap:8px;
   left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap}
 .gallery-actions .emote-invite,.street-actions .emote-invite{width:min(360px,92vw);white-space:normal;text-align:center}
@@ -100,12 +99,10 @@ dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
  .gallery-actions:has(.emote-invite),.street-actions:has(.emote-invite){left:50%;right:auto;transform:translateX(-50%)}
  .street-actions{bottom:calc(131px + env(safe-area-inset-bottom))}
  .street-actions button,.gallery-actions button{padding:9px 11px;font-size:13px}
- .cottage .pace-switch{left:18px;transform:none;bottom:calc(192px + env(safe-area-inset-bottom))}
 }
 @media(max-height:490px){
  .street-actions{bottom:7px}
  .gallery-actions{bottom:6px}
- .cottage .pace-switch{bottom:8px;left:12px;transform:none}
 }
 
 .gallery-actions .emote-grid,.street-actions .emote-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -115,18 +112,8 @@ dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
 .museum-page:has(.emote-invite) .museum-header,.museum-page:has(.emote-invite) .museum-footer{display:none}
 .museum-page .gallery-actions .emote-open:focus-visible,.pace-switch:focus-visible{outline:2px solid #fff0b8;outline-offset:3px}
 
-.cottage .pace-switch{left:auto;right:max(18px,env(safe-area-inset-right));transform:none;
- bottom:calc(120px + env(safe-area-inset-bottom));min-width:92px}
 .drive .street-actions button.pace-switch[aria-pressed="true"]{color:#321f23;background:#ffdda4}
 .drive .street-actions .emote-invite{z-index:15;line-height:1.35}
-@media(max-width:620px){
- .cottage .pace-switch{bottom:calc(158px + env(safe-area-inset-bottom));left:22px;right:auto;min-height:42px}
- .cottage.walk .emote-open{bottom:calc(206px + env(safe-area-inset-bottom))}
-}
-@media(max-height:500px){
- .cottage .pace-switch{right:12px;bottom:max(8px,env(safe-area-inset-bottom))}
- .cottage.walk .emote-open{bottom:max(8px,env(safe-area-inset-bottom))}
-}
 
 .drive .street-actions .emote-grid button:disabled,.gallery-actions .emote-grid button:disabled{opacity:.52}
 .drive .street-actions .emote-grid span,.gallery-actions .emote-grid span{line-height:1.2}

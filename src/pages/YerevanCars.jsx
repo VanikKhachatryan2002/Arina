@@ -3,6 +3,8 @@ import {useFrame} from "@react-three/fiber";
 import * as T from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {RoundedBox} from "@react-three/drei";
+import {SignatureCar} from "./SignatureCar.jsx";
+import {classics} from "./vehicles.mjs";
 import {cars} from "./yerevan-road.mjs";
 
 // Cross-sections from the nose to the tail. Positive Z points rearwards.
@@ -37,7 +39,7 @@ function finish(shader){
     #include <opaque_fragment>`);
 }
 
-function Plate(){
+function Plate({position=[0,.538,2.225]}){
   const map=useMemo(()=>{
     const c=document.createElement("canvas");c.width=384;c.height=90;
     const g=c.getContext("2d");
@@ -48,7 +50,7 @@ function Plate(){
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
   },[]);
   React.useEffect(()=>()=>map.dispose(),[map]);
-  return <mesh position={[0,.538,2.225]}><planeGeometry args={[.53,.128]}/><meshBasicMaterial map={map}/></mesh>;
+  return <mesh position={position}><planeGeometry args={[.53,.128]}/><meshBasicMaterial map={map}/></mesh>;
 }
 function Part({p,s,color,lit=false,round=0,rot}){
   const mat=lit?<meshBasicMaterial color={color}/>:<meshStandardMaterial metalness={.36} roughness={.28} color={color}/>;
@@ -94,6 +96,10 @@ const TrafficBody=React.memo(function TrafficBody({model,paint}){
 });
 
 export function Car(props){
+  if(props.model>=classics.length)return <>
+    <SignatureCar {...props} finish={finish}><Plate position={[0,0,0]}/></SignatureCar>
+    {!props.studio&&<Headlights/>}
+  </>;
   return props.detail?<Vehicle {...props}/>:<TrafficBody model={props.model} paint={props.paint}/>;
 }
 

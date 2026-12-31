@@ -17,12 +17,18 @@ export function useVisit(active){
   const [status,report]=useState(""),[lights,setLights]=useState({night:true,lamps:true});
   const [emotes,enable]=useState(false),[pair,setPair]=useState(null);
   const [solo,setSolo]=useState({}),[notice,tell]=useState("");
+  const [vehicleCount,setVehicleCount]=useState(3);
   const [driving,setDriving]=useState(false),[ride,setRide]=useState(null);
   const [crossScene,allowTravel]=useState(false),[peerHall,setPeerHall]=useState(null);
   const [peerGarden,setPeerGarden]=useState(false);
   const [calls,allowCalls]=useState(false),[call,setCall]=useState(null);
   const [arrival,arrive]=useState(null);
   const [sharedHome,shareHome]=useState(false),[activity,setActivity]=useState(null);
+  const [festive,decorate]=useState({ornaments:0});
+  const [seasonal,syncSeason]=useState(false);
+  const [present,receive]=useState(false),[water,pour]=useState(0);
+  const [squareSalute,inviteToSquare]=useState(0);
+  const [spark,flash]=useState(0);
   const [drink,setDrink]=useState(null);
   const frost=useRef({points:[],listeners:new Set()}).current;
   function paint(points){
@@ -36,7 +42,7 @@ export function useVisit(active){
   function reset(){
     for(const timer of Object.values(timers.current))clearTimeout(timer);
     timers.current={};
-    shareHome(false);setActivity(null);setDrink(null);paint([]);
+    inviteToSquare(0);receive(false);pour(0);syncSeason(false);decorate({ornaments:0});flash(0);shareHome(false);setActivity(null);setDrink(null);paint([]);
     allowCalls(false);setCall(null);arrive(null);
     setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
     setPair(null);setSolo({});tell("");enable(false);
@@ -86,11 +92,25 @@ export function useVisit(active){
       const msg=JSON.parse(e.data);
       if(msg.type==="joined"){
         clearTimeout(timeout);
-        shareHome(!!msg.sharedHome);setActivity(msg.activity||null);setDrink(msg.drink||null);paint([]);
+        syncSeason(!!msg.festive);decorate(msg.festive||{ornaments:0});shareHome(!!msg.sharedHome);setActivity(msg.activity||null);setDrink(msg.drink||null);paint([]);
+        setVehicleCount(msg.vehicleCount||3);
         enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);allowCalls(!!msg.calls);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
+      if(msg.type==="squareSalute"){
+        inviteToSquare(performance.now());
+        clearTimeout(timers.current.salute);
+        timers.current.salute=setTimeout(()=>inviteToSquare(0),11500);
+      }
+      if(msg.type==="festive"){
+        decorate(msg.festive);
+        if(msg.key==="fireworks")flash(performance.now());
+        if(msg.key==="present"&&msg.from!==name)receive(true);
+        if(msg.key==="water")pour(performance.now());
+        if(msg.key==="present")message(msg.from===name?"Подарок отправлен 🎁":"Для тебя подарок под ёлкой 🎁");
+        if(msg.key==="water")message("Роза полита 🌹");
+      }
       if(msg.type==="call"){tell("");setCall(msg)}
       if(msg.type==="callEnd"){
         setCall(null);
@@ -148,7 +168,14 @@ export function useVisit(active){
     if(role)send({type:"light",key,value:!lights[key]});
     else setLights({...lights,[key]:!lights[key]});
   }
-  return {sharedHome,activity,drink,frost,
+  function celebrate(key){
+    if(seasonal)return send({type:"festive",key});
+    if(key==="fireworks")flash(performance.now());
+    if(key==="water"){pour(performance.now());message("Роза полита 🌹")}
+    if(key==="ornaments")decorate(v=>({...v,ornaments:(v.ornaments+1)%5}));
+    if(key==="blanket")decorate(v=>({...v,blanket:!v.blanket}));
+  }
+  return {vehicleCount,squareSalute,inviteToSquare,present,receive,water,festive,seasonal,celebrate,spark,sharedHome,activity,drink,frost,
     make:value=>sharedHome?send({type:"drink",value}):setDrink(value),
     draw:points=>sharedHome?send({type:"frost",points}):paint(points),
     calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};

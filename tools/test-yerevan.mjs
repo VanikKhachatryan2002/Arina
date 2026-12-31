@@ -86,7 +86,7 @@ test("a curb limits travel without forcing the nose back down the street",()=>{
 });
 
 test("drift changes travel direction on both turns and grip returns on release",()=>{
-  for(const model of [0,1,2])for(const sign of [-1,1]){
+  for(const model of cars.keys())for(const sign of [-1,1]){
     const c={...spawn(false,65),model,speed:14};
     const turn=sign===1?{right:true}:{left:true};
     for(let i=0;i<15;i++)step(c,{...turn,drift:true,gas:true},1/60);

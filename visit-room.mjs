@@ -1,3 +1,4 @@
+import {cars} from "./src/pages/vehicles.mjs";
 import {canRest,meeting,reactions} from "./src/pages/reactions.mjs";
 
 // One ephemeral room. Access codes never enter URLs, saved state or broadcasts.
@@ -8,6 +9,7 @@ export class VisitRoom {
     this.serial=0;
     this.failures=new Map();
     this.frost=[];
+    this.festive={ornaments:0,blanket:false,rose:false};
     this.drink=null;
     this.lights={night:true,lamps:true};
   }
@@ -96,7 +98,7 @@ export class VisitRoom {
       const p=msg.pose;
       if(!Array.isArray(p)||p.length!==11||!p.every(Number.isFinite)||
         [0,1,5,6].some(i=>Math.abs(p[i])>5000)||Math.abs(p[3])>40||
-        ![0,1,2].includes(p[4])||![0,1].includes(p[8])||![0,1].includes(p[9])||
+        !Number.isInteger(p[4])||!cars[p[4]]||![0,1].includes(p[8])||![0,1].includes(p[9])||
         ![0,1,2,3].includes(p[10]))return;
       if(this.ride?.type==="aboard"&&role!==this.ride.driver)return;
       if(this.pair||p[8]||(this.ride?.type==="offer"&&Math.abs(p[3])>1))this.stopRide();
@@ -201,6 +203,7 @@ export class VisitRoom {
         if(!this.players.size){
           this.lights={night:true,lamps:true};
           this.frost=[];
+          this.festive={ornaments:0,blanket:false,rose:false};
           this.drink=null;
         }
       }
@@ -230,13 +233,31 @@ export class VisitRoom {
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
         this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
-        send({type:"joined",role,reactions:true,driving:true,crossScene:true,calls:true,sharedHome:true,drink:this.drink,activity:other()?.activity||null,...this.lights});
+        send({type:"joined",role,reactions:true,vehicleCount:cars.length,driving:true,crossScene:true,calls:true,sharedHome:true,festive:this.festive,drink:this.drink,activity:other()?.activity||null,...this.lights});
         for(let i=0;i<this.frost.length;i+=256)send({type:"frost",points:this.frost.slice(i,i+256)});
         if(other()?.frame)send(other().frame);
       }else if(["call","come","callCancel"].includes(msg.type)){
         this.rendezvous(role,msg);
       }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){
         this.drive(role,msg);
+      }else if(msg.type==="festive"){
+        const player=this.players.get(role);
+        if(msg.key==="square"){
+          const peer=other();
+          if(player.stage==="city"&&peer?.stage==="city"&&Date.now()>=(player.nextSalute||0)){
+            player.nextSalute=Date.now()+3000;
+            peer.send({type:"squareSalute"});
+          }
+          return;
+        }
+        if(player.frame?.place!=="home")return;
+        const {key}=msg;
+        if(key==="ornaments")this.festive.ornaments=(this.festive.ornaments+1)%5;
+        else if(key==="blanket")this.festive.blanket=!this.festive.blanket;
+        else if(key==="rose"||key==="water")this.festive.rose=true;
+        else if(key==="present"&&other()?.frame?.place!=="home")return;
+        else if(!["present","fireworks"].includes(key))return;
+        this.broadcast({type:"festive",key,from:role,festive:this.festive});
       }else if(msg.type==="activity"){
         const player=this.players.get(role);
         player.activity=["window","sofa","bed","book","kitchen","gift"].includes(msg.value)?msg.value:null;

@@ -112,8 +112,8 @@ function Visit({visit,exit,still,home=false,garden,drive,card,openCard}){
   </>;
 }
 
-export default function Birthday({museum=false}){
-  const [inside,enter]=useState(false);
+export default function Birthday({museum=false,holiday=null}){
+  const [inside,enter]=useState(!!holiday);
   const [walking,walk] = useState(false);
   const [city,drive]=useState(false);
   const [gallery,showGallery]=useState(museum),[backAtMuseum,returnToPlaza]=useState(false);
@@ -140,7 +140,7 @@ export default function Birthday({museum=false}){
   useEffect(()=>{
     if(meeting&&(meeting.place!==scene||boarding||!visit.role))meet(null);
   },[scene,meeting,boarding,visit.role]);
-  const shared={...visit,meeting};
+  const shared={...visit,meeting,holiday};
   const leave = React.useCallback(()=>walk(false),[]);
   const [place,setPlace] = useState(0);
   const [pet,setPet] = useState(false);
@@ -175,6 +175,7 @@ export default function Birthday({museum=false}){
       </Suspense>
     </SafeScene>
   </main>;
+  if(holiday&&!walking&&!inside)return <ReturnToGift exit={holiday.exit}/>;
   if(walking||inside) {
     const back = <>
       <div className="garden-loading" role="alert">Не удалось загрузить прогулку. Попробуй ещё раз позже.</div>
@@ -183,7 +184,7 @@ export default function Birthday({museum=false}){
     return <main className="winter journey">
       <SafeScene key={(walking?"garden":"cottage")+(visit.role||"solo")+(meeting?.id||"")} backup={back}>
         <Visit visit={shared} drive={()=>drive(true)} home={!walking} exit={museum?()=>{walk(false);enter(false);showGallery(true)}:walking?leave:()=>enter(false)} still={still} garden={()=>walk(true)}
-          card={card} openCard={setCard}/>
+          card={holiday?holiday.page:card} openCard={holiday?holiday.open:setCard}/>
       </SafeScene>
       <RideInvite visit={visit}/>
       {card!==null&&<Surprise card={card} setCard={setCard} go={()=>{setCard(null);walk(true);}}/>}
@@ -220,4 +221,9 @@ export default function Birthday({museum=false}){
     </footer>
     {card!==null && <Surprise {...{card,setCard,go}}/>}
   </main>;
+}
+
+function ReturnToGift({exit}){
+  useEffect(()=>{exit()},[exit]);
+  return null;
 }

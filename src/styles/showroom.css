@@ -1,0 +1,49 @@
+.drive.autosalon{background:#101521;isolation:isolate}
+.autosalon .drive-scene{background:#131b28}
+.autosalon:before,.autosalon:after{content:"";pointer-events:none;position:absolute;inset:0;z-index:1}
+.autosalon:before{background:linear-gradient(#050b19e0,transparent 33%,transparent 63%,#050a15ed 96%)}
+.autosalon:after{background:radial-gradient(ellipse at center,transparent 55%,#070c1738)}
+.autosalon .drive-top{right:3%;justify-content:start}
+.autosalon .auto-copy,.auto-light,.auto-bottom{position:absolute;z-index:2}
+.auto-copy{left:4%;top:calc(var(--top) + 65px);text-align:left;pointer-events:none;text-shadow:0 2px 18px #07091c;color:white}
+.auto-copy small{font:600 11px system-ui;letter-spacing:.16em;color:#ffdcaa}
+.auto-copy h1{margin:.09em 0;font:normal clamp(38px,5.7vh,72px)/1.05 Georgia,serif}
+.auto-copy p{font:15px system-ui;margin:6px 0}
+.auto-light{top:var(--top);right:3%;display:flex;z-index:4;border-radius:30px;background:#101421b3}
+.auto-bottom{bottom:var(--base);left:50%;transform:translateX(-50%);width:min(95%,910px);display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+.auto-strip,.auto-list,.auto-start{display:flex;align-items:center;justify-content:center;gap:8px}
+.auto-strip>button{font-size:27px;flex:none;padding:0;width:44px}
+.auto-list{min-width:0;overflow-x:auto;justify-content:start;touch-action:pan-x;scrollbar-width:none;scroll-snap-type:x proximity}
+.auto-list button{touch-action:pan-x;scroll-snap-align:center;flex:none;display:grid;place-items:center;width:100px;border-radius:14px;padding:2px 5px 7px;font-size:13px;background:#121827cc;border:1px solid #b4c1d33b}
+.auto-list svg{width:80px;height:36px}
+.autosalon button[aria-pressed=true]{background:#564237;border-color:#ffc181;color:#ffdea9}
+.autosalon .depart{width:210px;font-weight:bold}
+@media(max-width:740px){
+ .auto-copy{top:calc(var(--top) + 63px)}
+ .auto-copy h1{font-size:clamp(26px,7.8vw,38px)}
+ .auto-light{top:calc(var(--top) + 163px);left:4%;right:auto}
+ .auto-light button,.auto-start button{font-size:12px;padding:0 9px;min-width:0}
+ .auto-list button{width:max-content;min-width:78px;font-size:12px}
+ .auto-list svg{width:62px}
+ .auto-strip,.auto-list,.auto-start{gap:4px}
+ .auto-strip>button{width:36px;min-width:36px}
+ .autosalon .depart{width:auto;flex:1;max-width:165px}
+ .auto-copy p{font-size:13px}
+}
+@media(max-height:600px) and (orientation:landscape){
+ .auto-copy{top:54px;left:3%}
+ .auto-copy small,.auto-list svg{display:none}
+ .auto-copy h1{font-size:28px}
+ .auto-copy p{font-size:12px;max-width:150px}
+ .auto-light{top:6px;left:auto;right:3%}
+ .auto-bottom{bottom:6px;gap:4px}
+ .autosalon .auto-list button{width:auto;padding:0 9px;font-size:12px}
+ .autosalon .auto-bottom button{min-height:34px;height:34px}
+}
+
+@media(max-width:440px) and (max-height:690px){
+ .auto-light{top:calc(var(--top) + 93px);right:3%;left:auto}
+ .auto-copy h1{font-size:25px}
+ .auto-copy p{margin-top:21px}
+ .auto-light button{padding:0 6px;font-size:11px;min-height:34px}
+}

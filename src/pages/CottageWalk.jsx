@@ -1,3 +1,5 @@
+import NewYearSky,{showSeconds} from "./NewYearSky.jsx";
+import FestiveHome from "./FestiveHome.jsx";
 import Frost from "./Frost.jsx";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {Canvas,useFrame} from "@react-three/fiber";
@@ -134,6 +136,17 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
       const offset=clamp((visit.peer.current.pose[0]-c.x)*.5,-.45,.45);
       look[0]+=offset;
     }
+    if(mode==="fireworks"){
+      // Dolly towards the clear pane just right of the middle mullion.
+      const elapsed=(performance.now()-c.showStart)/1000;
+      const push=still?0:1-THREE.MathUtils.smoothstep(elapsed,0,2.45);
+      camera.position.set(1.285+push*.28,1.92+push*.14,-5.04+push*1.48);
+      focus.current.set(1.285,1.92,-20);
+      camera.lookAt(focus.current);
+      camera.fov=50;
+      camera.updateProjectionMatrix();
+      return;
+    }
     const wide=visit.place==="home"&&camera.aspect<.85&&!mode;
     const fov=(sit||lie)&&camera.aspect<.72?76:wide?Math.min(94,59+(.85-camera.aspect)*76):59;
     if(Math.abs(camera.fov-fov)>.01){
@@ -158,7 +171,15 @@ function Residents({visit,vanik,c,still,mode,ready,onReady,onNear,onAction,onCat
 }
 
 export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive,openCard,card}){
-  const {vanik,night,lamps,light,drink,make,frost}=visit;
+  const {vanik,night,lamps,light,drink,make,frost,holiday,celebrate,festive}=visit;
+  const scene=useRef();
+  const [photo,setPhoto]=useState(null);
+  function snapshot(){
+    const {gl,camera,scene:world}=scene.current;
+    gl.render(world,camera);
+    setPhoto(gl.domElement.toDataURL("image/jpeg",.92));
+    setMode("photo");
+  }
   const partner=visit.meeting?.place==="home"?visit.meeting.pose:null;
   const spot=useState(()=>{
     if(partner){
@@ -174,7 +195,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     destination:new THREE.Vector3()}).current;
   const [mode,setMode]=useState(null),[near,onNear]=useState(null);
   const [sound,mute]=useState(false);
-  const activity=card!==null&&mode!=="book"?"gift":mode==="menu"?null:mode;
+  const activity=card==="candle"?null:card!==null&&mode!=="book"?"gift":["menu","season","photo","fireworks"].includes(mode)?null:mode;
   const rest=mode==="bed"||mode==="sofa"?mode:null;
   const joinLabel={window:"Рисовать вместе",bed:"Прилечь рядом",sofa:"Сесть рядом"};
   const nearbyPartner=visit.place==="home"&&visit.sharedHome?visit.activity:null;
@@ -189,6 +210,26 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
     if(knob.current)knob.current.style.transform="";
   },[c]);
   const close=()=>{stop();setMode(null);};
+  const [invitation,invite]=useState(0);
+  const lastSpark=useRef(visit.spark);
+  function watchShow(start){
+    stop();c.path=[];travel(null);invite(0);
+    c.showStart=start;c.showDelay=(start-performance.now())/1000;
+    setMode("fireworks");
+  }
+  useEffect(()=>{
+    if(mode!=="fireworks")return;
+    const timer=setTimeout(()=>setMode(null),showSeconds*1000-(performance.now()-c.showStart));
+    return ()=>clearTimeout(timer);
+  },[mode,c]);
+  useEffect(()=>{
+    if(!visit.spark||visit.spark===lastSpark.current)return;
+    lastSpark.current=visit.spark;
+    if(mode==="fireworks"||!visit.seasonal||visit.place!=="home")return;
+    invite(visit.spark);
+    const timer=setTimeout(()=>invite(0),11500);
+    return ()=>clearTimeout(timer);
+  },[visit.spark]);
   const petCat=()=>{
     if(card!==null)return;
     c.petUntil=c.now+2.7;c.awakeUntil=c.now+7;
@@ -242,9 +283,11 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
       c.yaw-=(e.clientX-d.x)*.008;c.pitch=clamp(c.pitch+(e.clientY-d.y)*.004,-.46,.86);
       d.x=e.clientX;d.y=e.clientY;
     }} onLostPointerCapture={()=>drag.current=null}>
-      <Canvas camera={{position:[0,2.4,5.1],fov:59,near:.035,far:40}} dpr={[1,1.35]}
+      <Canvas onCreated={state=>{scene.current=state}} camera={{position:[0,2.4,5.1],fov:59,near:.035,far:40}} dpr={[1,1.35]}
         shadows={matchMedia("(pointer:coarse)").matches?false:"percentage"}>
-        <CottageInterior {...{night,lamps,drink,still,frost}}/>
+        <CottageInterior {...{night,lamps,drink,still,frost}} showSky={mode==="fireworks"}/>
+        {mode==="fireworks"&&<NewYearSky start={c.showStart} still={still}/>}
+        <FestiveHome visit={visit} still={still} sofa={mode==="sofa"}/>
         <VisitPlayers visit={visit} c={c} home still={still}/>
         <Residents {...{visit,vanik,c,still,mode:card!==null&&!resting?"card":mode,ready,onReady,onNear,onAction,onCat:petCat}}/>
       </Canvas>
@@ -260,18 +303,23 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
         <div className="guide" role="status">{purr?(vanik?"Пёс виляет хвостом!":"Мур-р-р…"):target?stops[target][0]:
           <><strong>Твой уютный дом</strong><br/><span>Выбери «Куда пойти?» или подойди поближе</span></>}
           <VisitButton visit={visit}/>
+          {!!invitation&&<button className="join-rest" onClick={()=>watchShow(invitation)}>Смотреть салют вместе</button>}
+          {visit.place==="home"&&<button className="join-rest" onClick={()=>visit.leave()}>Побыть в одиночестве</button>}
           {!target&&joinLabel[nearbyPartner]&&<button className="join-rest" onClick={()=>go(nearbyPartner)}>{joinLabel[nearbyPartner]}</button>}
           {nearbyPartner==="kitchen"&&<span>На кухне {drink==="tea"?"чай":drink?"какао":"готовят напиток"}</span>}
           {nearbyPartner==="book"&&<span>Читает письмо</span>}
           {nearbyPartner==="gift"&&<span>Открывает подарок</span>}</div>
-        <div className="stick" onPointerDown={e=>{
+        <div className="home-movement">
+          <RunToggle control={c}/>
+          <div className="stick" onPointerDown={e=>{
           if(pointer.current!=null)return;
           travel(null);c.path=[];pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);steer(e);
         }} onPointerMove={steer} onLostPointerCapture={()=>{
           c.stick={x:0,y:0};pointer.current=null;if(knob.current)knob.current.style.transform="";
         }}><div ref={knob}>✧</div></div>
-        <RunToggle control={c}/>
+        </div>
         <div className="home-actions">
+          <button onClick={()=>{stop();c.path=[];travel(null);setMode("season")}}>{visit.present?"🎁 Тебе подарок":"✧ Новый год"}</button>
           <button onClick={petCat} aria-label={vanik?"Погладить пса":"Позвать и погладить котика"}>🐾 {vanik?"Пёс":"Котик"}</button>
           <button onClick={()=>{stop();c.path=[];travel(null);setMode("menu")}}>Куда пойти?</button>
           {near&&!target&&<button className="primary" onClick={()=>go(near)}>{stops[near][0]}</button>}
@@ -279,6 +327,43 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
       </>}
       {(!mode||rest)&&(!rest||!visit.role||visit.sharedHome)&&
         <Emotions visit={visit} place="home" rest={rest} stop={()=>{stop();c.path=[];travel(null)}}/>}
+      {mode==="fireworks"&&<div className="sky-show">
+        <button onClick={close}>← В домик</button>
+        <div className="sky-greeting" style={{animationDelay:c.showDelay+"s"}}>
+          <span>✧　2 0 2 7　✧</span>
+          С Новым годом, Арина!
+          <i>С теплом, Ваник ♡</i>
+        </div>
+      </div>}
+      {mode==="present"&&<div className="cottage-menu">
+        <h2>Подарок от {vanik?"Арины":"Ваника"}</h2>
+        <p style={{fontSize:60,margin:0}}>🧣</p>
+        <p>Тёплый шарф на случай долгих зимних прогулок.<br/>Береги себя ♡</p>
+        <button onClick={close}>Спасибо</button>
+      </div>}
+      {mode==="photo"&&<div className="cottage-menu">
+        <img src={photo} style={{maxWidth:"90%",maxHeight:"66dvh",marginTop:"auto"}} alt="Зимний вечер дома"/>
+        <a style={{color:"#ffe0b9"}} download="winter-2027.jpg" href={photo}>Сохранить фотографию</a>
+        <button onClick={()=>{setPhoto(null);close()}}>Закрыть</button>
+      </div>}
+      {mode==="season"&&<div className="cottage-menu">
+        <h2>У новогодней ёлки</h2>
+        <button className="show-start" onClick={()=>{watchShow(performance.now());celebrate("fireworks")}}>✧ Новогодний салют</button>
+        {visit.present&&<button onClick={()=>{visit.receive(false);setMode("present")}}>Открыть подарок от {vanik?"Арины":"Ваника"}</button>}
+        <button onClick={()=>{celebrate("ornaments");close()}}>{festive.ornaments===4?"Снять дополнительные шары":"Нарядить ёлку"}</button>
+        {holiday&&<>
+          <button onClick={()=>{close();holiday.show("gifts")}}>Семь подарков</button>
+          <button onClick={()=>{close();holiday.show("letter")}}>Письмо Ваника</button>
+          <button onClick={()=>{close();holiday.show("rose")}}>Зимняя роза</button>
+          <button onClick={()=>{close();holiday.show("candle")}}>Свеча памяти</button>
+          {holiday.musicButton}
+        </>}
+        {holiday?.rose&&!festive.rose&&visit.seasonal&&<button onClick={()=>{celebrate("rose");close()}}>Поделиться розой</button>}
+        {(holiday?.rose||festive.rose)&&<button onClick={()=>{celebrate("water");close()}}>Полить розу</button>}
+        {visit.seasonal&&visit.place==="home"&&<button onClick={()=>{celebrate("present");close()}}>Подарить подарок</button>}
+        <button onClick={snapshot}>Сделать фото</button>
+        <button onClick={close}>Закрыть</button>
+      </div>}
       {mode==="menu"&&<div className="cottage-menu">
         <h2>Куда пойти?</h2>
         {Object.entries(stops).map(([key,[title]])=><button key={key} onClick={()=>go(key)}>{title}</button>)}
@@ -287,6 +372,7 @@ export default function CottageWalk({visit,ready,onReady,still,exit,garden,drive
       </div>}
       {resting&&!visit.pair&&<div className="quiet">
         <p>{vanik?"Ваник":"Арина"}, здесь можно просто отдохнуть.<br/>Никуда не нужно спешить. Побудь здесь столько, сколько захочешь. 🤍</p>
+        {mode==="sofa"&&<button onClick={()=>celebrate("blanket")}>{festive.blanket?"Убрать плед":"Укрыть пледом"}</button>}
         <button onClick={close}>Встать</button>
         <button onClick={petCat}>{vanik?(purr?"Пёс радуется!":"Погладить пса"):purr?"Мур-р-р…":"Погладить котика"}</button>
       </div>}
