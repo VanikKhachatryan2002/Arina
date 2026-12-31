@@ -27,13 +27,17 @@
   .walk .guide .visit-button {grid-column:2;grid-row:1/3;margin:2px 8px}
 }
 
-.walk .emote-open,.walk .emote-invite,.walk .emote-notice {
+.walk .avatar-actions,.walk .emote-invite,.walk .emote-notice {
   position:absolute;left:50%;transform:translateX(-50%);z-index:4;
   bottom:calc(24px + env(safe-area-inset-bottom));color:#fff3dd;
   background:linear-gradient(120deg,#492b46f7,#20243df7);border:1px solid #ffc6b888;
   box-shadow:0 5px 22px #0a071c55;text-align:center;font:15px/1.4 system-ui
 }
-.walk .emote-open {white-space:nowrap;padding:0 15px;min-height:44px}
+.avatar-actions {display:flex;align-items:center;gap:8px}
+.walk .avatar-actions {background:none;border:0;box-shadow:none}
+.walk .avatar-actions button {white-space:nowrap;padding:0 12px;min-height:44px;
+  background:linear-gradient(120deg,#492b46f7,#20243df7);color:#fff3dd;border:1px solid #ffc6b888;
+  border-radius:24px;box-shadow:0 5px 22px #0a071c55;font:14px system-ui}
 .walk .emote-invite,.walk .emote-notice {border-radius:22px;padding:10px 16px;width:min(92%,355px)}
 .walk .emote-invite button {margin:6px 4px 0;min-height:42px}
 .walk .emote-notice {bottom:calc(155px + env(safe-area-inset-bottom));pointer-events:none}
@@ -48,7 +52,7 @@
 .winter .emote-menu p {font:14px/1.35 system-ui;color:#eacfb9}
 .walk:has(.emote-invite) :is(.stick,.guide,.home-actions,.wish,.run-toggle,.garden-settings){display:none}
 @media(max-width:550px){
-  .walk .emote-open {left:max(22px,env(safe-area-inset-left));transform:none;bottom:calc(148px + env(safe-area-inset-bottom));width:112px}
+  .walk .avatar-actions {flex-direction:column;align-items:stretch;left:max(22px,env(safe-area-inset-left));transform:none;bottom:calc(148px + env(safe-area-inset-bottom));width:112px}
 }
 @media(max-height:480px){
   .walk .emote-invite {bottom:6px;padding:4px 12px;font-size:13px;width:auto;min-width:280px}
@@ -70,7 +74,7 @@ dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
 .visit-dialog .meet-request button,.visit-dialog[open]>button.primary{display:block;width:100%;margin:9px auto;min-height:46px;border-radius:28px}
 .visit-dialog .meet-request button.primary,.visit-dialog[open]>button.primary{background:linear-gradient(120deg,#ffe7b4,#efbf87);color:#341f2b}
 
-.pace-switch,.gallery-actions .emote-open,.street-actions .emote-open,
+.pace-switch,.gallery-actions .wardrobe-open,.gallery-actions .emote-open,.street-actions .emote-open,
 .gallery-actions .emote-invite,.street-actions .emote-invite{
   color:#fff0d6;border:1px solid #e7c29580;border-radius:26px;background:#16182bee;
   padding:10px 16px;font:14px/1.45 system-ui;min-height:42px;cursor:pointer;touch-action:manipulation;
@@ -119,3 +123,10 @@ dialog.trip-invite button.yes {background:#ffe1a9;color:#332230}
 .drive .street-actions .emote-grid span,.gallery-actions .emote-grid span{line-height:1.2}
 .museum-page .gallery-actions .emote-menu[open] button:not(:disabled):hover,
 .drive .street-actions .emote-menu[open] button:not(:disabled):hover{background:#573448}
+
+@media(max-width:550px){
+  .museum-page .gallery-actions:has(.avatar-actions) {gap:5px;bottom:calc(12px + env(safe-area-inset-bottom))}
+  .museum-page .gallery-actions .avatar-actions {gap:5px}
+  .museum-page .gallery-actions .avatar-actions button,
+  .museum-page .gallery-actions .pace-switch {font-size:13px;padding:8px 10px}
+}

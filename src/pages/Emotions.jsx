@@ -1,3 +1,4 @@
+import {Wardrobe} from "../components/AvatarRig";
 import React,{useEffect,useRef} from "react";
 import {canRest,reactions} from "./reactions.mjs";
 
@@ -32,10 +33,13 @@ export default function Emotions({visit,place,stop,rest=null}){
     !matched?"Сядьте рядом на диване или прилягте вместе на кровать.":
     !same?"Подойдите друг к другу в одном месте. В Ереване оба должны выйти из машины.":"Для действий вдвоём нужно согласие обоих.";
   return <>
-    {!pair&&<button className="emote-open" onClick={()=>{
+    {!pair&&<div className="avatar-actions">
+      {place!=="city"&&<Wardrobe visit={visit} place={place} foot={!rest} reset={stop}/>}
+      <button className="emote-open" onClick={()=>{
         stop();
         if(!menu.current.open)menu.current.showModal();
-      }}>♡ Эмоции</button>}
+      }}>♡ Эмоции</button>
+    </div>}
     <dialog className="visit-dialog emote-menu" aria-label="Эмоции" ref={menu}>
       <h2>Эмоции</h2>
       {[false,true].map(shared=><React.Fragment key={String(shared)}>

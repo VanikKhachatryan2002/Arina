@@ -3,6 +3,7 @@ import {useFrame} from "@react-three/fiber";
 import * as T from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {RoundedBox} from "@react-three/drei";
+import {GlbVehicle} from "./GlbVehicle";
 import {SignatureCar} from "./SignatureCar.jsx";
 import {classics} from "./vehicles.mjs";
 import {cars} from "./yerevan-road.mjs";
@@ -53,7 +54,7 @@ function Plate({position=[0,.538,2.225]}){
   return <mesh position={position}><planeGeometry args={[.53,.128]}/><meshBasicMaterial map={map}/></mesh>;
 }
 function Part({p,s,color,lit=false,round=0,rot}){
-  const mat=lit?<meshBasicMaterial color={color}/>:<meshStandardMaterial metalness={.36} roughness={.28} color={color}/>;
+  const mat=lit?<meshBasicMaterial name="LED" color={color}/>:<meshStandardMaterial metalness={.36} roughness={.28} color={color}/>;
   return round?<RoundedBox args={s} radius={round} smoothness={2} position={p} rotation={rot}>{mat}</RoundedBox>:
     <mesh position={p} rotation={rot}><boxGeometry args={s}/>{mat}</mesh>;
 }
@@ -96,6 +97,18 @@ const TrafficBody=React.memo(function TrafficBody({model,paint}){
 });
 
 export function Car(props){
+  const {model,driver,detail}=props;
+  return <GlbVehicle model={model} driver={driver} fallback={<ProceduralCar {...props}/>}>
+    {detail&&<><Headlights/><BrakeGlow model={model} driver={driver}/></>}
+    <mesh rotation-x={-Math.PI/2} position-y={.044} scale={[1.1,2.34,1]}>
+      <circleGeometry args={[1,28]}/>
+      <meshBasicMaterial transparent opacity={.5} depthWrite={false} color="#09080d"/>
+    </mesh>
+  </GlbVehicle>;
+}
+
+export function ProceduralCar(props){
+  if(props.model>=10)return <Vehicle {...props} model={props.model===10?1:0}/>;
   if(props.model>=classics.length)return <>
     <SignatureCar {...props} finish={finish}><Plate position={[0,0,0]}/></SignatureCar>
     {!props.studio&&<Headlights/>}
@@ -143,8 +156,8 @@ function Vehicle({model,driver,paint,detail=false}){
       <circleGeometry args={[1,28]}/><meshBasicMaterial transparent opacity={.52} depthWrite={false} color="#0d0811"/>
     </mesh>
     <group ref={coach}>
-    <mesh geometry={body}><meshStandardMaterial onBeforeCompile={finish} color={color} emissive={color} emissiveIntensity={.13} roughness={.23} metalness={.28} side={T.DoubleSide}/></mesh>
-    <mesh geometry={glass}><meshStandardMaterial onBeforeCompile={finish} color="#202f41" emissive="#10172b" roughness={.23} metalness={.52} side={T.DoubleSide}/></mesh>
+    <mesh name="body" geometry={body}><meshStandardMaterial onBeforeCompile={finish} color={color} emissive={color} emissiveIntensity={.13} roughness={.23} metalness={.28} side={T.DoubleSide}/></mesh>
+    <mesh name="glass" geometry={glass}><meshStandardMaterial onBeforeCompile={finish} color="#202f41" emissive="#10172b" roughness={.23} metalness={.52} side={T.DoubleSide}/></mesh>
     <Part p={[0,h-.067,suv ? .53:coupe ? .06:.232]} s={[1.487,.117,suv?1.93:coupe ? .98:1.282]} color={color} round={detail ? .046:0}/>
     {detail&&<>
       <Part p={[0,.38,-2.232]} s={[1.29,.195,.044]} color="#0a0c13" round={.02}/>
@@ -199,19 +212,26 @@ function Vehicle({model,driver,paint,detail=false}){
     </>}
     </group>
     <group ref={wheels}>{[-1,1].flatMap(s=>[-1,1].map(z=><group position={[s*.876,rim,z*1.385]} key={s+":"+z}>
-      <mesh rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[rim,rim,.25,32]}/><meshStandardMaterial color="#15151a"/></mesh>
+      <mesh rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[rim,rim,.25,32]}/><meshStandardMaterial name="tire" color="#15151a"/></mesh>
       {detail&&<group position={[s*.127,0,0]}>
-        <mesh rotation={[0,Math.PI/2,0]}><torusGeometry args={[.24,.019,6,24]}/><meshStandardMaterial color={chrome}/></mesh>
+        <mesh rotation={[0,Math.PI/2,0]}><torusGeometry args={[.24,.019,6,24]}/><meshStandardMaterial name="chrome" color={chrome}/></mesh>
         <mesh position={[-s*.007,0,0]} rotation={[0,0,Math.PI/2]}>
           <cylinderGeometry args={[.204,.204,.008,24]}/><meshStandardMaterial color="#4a4e53" metalness={.46}/>
         </mesh>
         <mesh position={[s*.018,0,0]} rotation={[0,0,Math.PI/2]}>
-          <cylinderGeometry args={[.063,.063,.036,16]}/><meshStandardMaterial color={chrome}/>
+          <cylinderGeometry args={[.063,.063,.036,16]}/><meshStandardMaterial name="chrome" color={chrome}/>
         </mesh>
         <Spokes/>
       </group>}
     </group>))}</group>
   </group>;
+}
+
+function BrakeGlow({model,driver}){
+  const lamp=useRef();
+  useFrame(()=>{lamp.current.visible=!!driver?.brake});
+  return <pointLight ref={lamp} visible={false} color="#ff2516" intensity={5} distance={2.4}
+    position={[0,.5,Math.min(cars[model].length/2,4)+.14]}/>;
 }
 
 function Headlights(){
@@ -236,7 +256,7 @@ function Spokes(){
     m.computeBoundingSphere();
   },[]);
   return <instancedMesh ref={mesh} args={[null,null,5]}>
-    <boxGeometry args={[.028,.473,.027]}/><meshStandardMaterial color="#928c88"/>
+    <boxGeometry args={[.028,.473,.027]}/><meshStandardMaterial name="spokes" color="#928c88"/>
   </instancedMesh>;
 }
 

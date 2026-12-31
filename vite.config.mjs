@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { cp, mkdir } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = process.cwd();
@@ -23,6 +24,10 @@ function copyStaticAssets() {
 
 export default defineConfig(({ mode }) => ({
   base: mode === "production" ? "/Arina/" : "/",
+  define: {
+    __SHOWROOM_MODELS__: JSON.stringify(readdirSync(resolve(root,"public/models"),{withFileTypes:true})
+      .filter(file=>file.isFile() && /\.glb$/i.test(file.name)).map(file=>file.name).sort()),
+  },
   server: {
     fs: {deny:[".env",".env.*","*.{crt,pem}","**/.git/**","**/.dev.vars*","**/.wrangler/**"]},
     proxy: {"/visit": {target:"ws://127.0.0.1:8787",ws:true}}

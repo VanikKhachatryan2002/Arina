@@ -26,7 +26,7 @@ function Companion({visit,room,still}){
     guest.position.z+=(z-guest.position.z)*blend;
     const turn=angle-guest.rotation.y;
     guest.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-    gait.speed=gap>3?0:Math.min(1,gap*6);
+    gait.speed=gap>3?0:Math.min(2,gap*5);
     gait.phase+=dt*gait.speed*7.6;
     guest.visible=Math.hypot(camera.position.x-x,camera.position.z-z)>.46;
   });
@@ -49,7 +49,7 @@ function Portrait({visit,still,onFinish}){
     if(!actor)return;
     const pair=visit.pair?.type==="together"&&visit.pair.place==="museum"?visit.pair:null;
     const solo=visit.solo[visit.role||"arina"];
-    const preview=solo?.place==="museum";
+    const preview=solo?.place==="museum"||visit.museumPreview;
     if(!pair&&!preview){
       actor.visible=false;
       if(saved.current){
@@ -90,7 +90,7 @@ export default function MuseumVisitors({visit,room,still,onFinish}){
   useFrame(({camera,clock})=>{
     if(!visit.crossScene||visit.pair?.type==="together"||clock.elapsedTime<next.current)return;
     // The close-up camera used during a solo gesture isn't a walking position.
-    if(visit.solo[visit.role||"arina"]?.place==="museum")return;
+    if(visit.solo[visit.role||"arina"]?.place==="museum"||visit.museumPreview)return;
     next.current=clock.elapsedTime+.075;
     camera.updateMatrixWorld();
     const {x,z}=camera.position,yaw=Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]);

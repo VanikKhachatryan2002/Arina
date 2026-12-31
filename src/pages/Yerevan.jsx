@@ -1,4 +1,5 @@
 import React,{Suspense,useEffect,useRef,useState} from "react";
+import {Environment,Lightformer} from "@react-three/drei";
 import {Canvas,useFrame} from "@react-three/fiber";
 import * as T from "three";
 import {byMuseum,nearDoor,galleryPath,galleryFront,parking,outsideGallery,buzandStart,corner} from "./yerevan-places.mjs";
@@ -7,18 +8,18 @@ import {focusDisplay} from "./yerevan/Nork.jsx";
 import {SquareFireworks,showSeconds} from "./NewYearSky.jsx";
 import {Showroom,GaragePanel} from "./Showroom.jsx";
 import {classics} from "./vehicles.mjs";
+import {trafficModels} from "../data/vehicles";
 import {City} from "./YerevanCity.jsx";
 import {Car,TireMist} from "./YerevanCars.jsx";
 import {together} from "./paired-motion.mjs";
 import Emotions from "./Emotions.jsx";
 import RunToggle from "./RunToggle.jsx";
-import {Walker} from "./GardenCharacters.jsx";
+import {AvatarRig,Wardrobe} from "../components/AvatarRig";
 import {VisitButton} from "./SharedVisit.jsx";
 import {routeStart,northPlace,cars,spawn,traffic,trafficCount,sample,nearest,roads,step,delta,damp,canWalk} from "./yerevan-road.mjs";
 import "../styles/yerevan.css";
 
 const lightNames=["Смена дня и ночи","Золотой закат","Ночной Ереван","Ясный день"];
-const paint=["#f1c166","#efdfc5","#c53c58","#355478","#797371","#c5dfde","#f8e1b1","#775981"];
 const keyMap={KeyW:"gas",ArrowUp:"gas",KeyS:"brake",ArrowDown:"brake",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",Space:"stop",ShiftLeft:"shiftL",ShiftRight:"shiftR"};
 const clock=()=>Date.now()/1000;
 function newCar(vanik){
@@ -84,7 +85,8 @@ function remote(c,p,dt){
   if(!c.foot)Object.assign(c.person,{x:px,z:pz,yaw:turn});
   c.foot=!!foot;
   const a=c.person;
-  c.walker.speed=Math.min(2,Math.hypot(a.x-px,a.z-pz)*5);
+  const gait=Math.min(2,Math.hypot(a.x-px,a.z-pz)*4.2);
+  c.walker.speed=damp(c.walker.speed,gait,8,dt);
   c.walker.phase+=dt*c.walker.speed*9;
   a.x+=(px-a.x)*f;a.z+=(pz-a.z)*f;a.yaw+=delta(a.yaw,turn)*f;
 }
@@ -105,11 +107,19 @@ function walk(c,dt){
   const speed=c.guide?(fast?5.8:3.85):((+!!k.gas)-(+!!k.brake))*(fast?5.8:2.9);
   const x=p.x+Math.sin(p.yaw)*dt*speed,z=p.z-Math.cos(p.yaw)*dt*speed;
   if(canWalk(x,z)&&Math.hypot(x-c.x,z-c.z)>1.3){p.x=x;p.z=z}
-  else if(speed)c.guide=false;
+  else if(speed){c.guide=false;c.walker.speed=0;return}
   c.walker.speed=Math.min(2,Math.abs(speed)/2.9);c.walker.phase+=dt*speed*(fast?3.24:4.4);
+}
+function Occupants({model,visit,driver,both}){
+  const [x,y,z]=cars[model].seat||[.39,model===3?.29:.48,0];
+  return <>
+    <group position={[-x,y,z]}><AvatarRig seated vanik={driver} visit={visit}/></group>
+    {both&&<group position={[x,y,z]}><AvatarRig seated vanik={!driver} visit={visit}/></group>}
+  </>;
 }
 function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}){
   const body=useRef(),guestCar=useRef(),person=useRef(),guestPerson=useRef();
+  const [trafficMask,setTrafficMask]=useState(0);
   const pool=useRef([]),focus=useRef(new T.Vector3()),cam=useRef(new T.Vector3());
   const lastMode=useRef("");
   const lastHud=useRef({});
@@ -123,25 +133,19 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     const player=passenger&&same?peer:c;
     const target=player.foot?player.person:player;
     const rivals=[];
+    let nextMask=0;
     for(let i=0;i<trafficCount;i++){
       const v=traffic(i,time);
       const dist=Math.hypot(target.x-v.x,target.z-v.z);
-      if(dist<206&&(!garage||dist>22))rivals.push({...v,dist,id:i});
+      const group=pool.current[i];
+      if(dist<((trafficMask&(1<<i))?265:230))nextMask|=1<<i;
+      const visible=dist<206&&(!garage||dist>22);
+      if(group)group.visible=visible;
+      if(!visible)continue;
+      place(group,v);
+      if(group?.children.length)rivals.push({...v,model:trafficModels[i]});
     }
-    rivals.sort((a,b)=>a.dist-b.dist);
-    // Keep each visible traffic car's paint and silhouette stable.
-    rivals.length=Math.min(rivals.length,pool.current.length);
-    for(const group of pool.current){
-      if(!group)continue;
-      const v=rivals.find(v=>v.id===group.userData.carId);
-      group.visible=!!v;
-      if(v){v.drawn=true;place(group,v)}
-    }
-    for(const v of rivals){
-      if(v.drawn)continue;
-      const group=pool.current.find(g=>g&&!g.visible);
-      if(group){group.userData.carId=v.id;group.visible=true;place(group,v)}
-    }
+    if(nextMask!==trafficMask)setTrafficMask(nextMask);
     if(same&&!aboard)rivals.push(peer);
     const k=c.keys;
     if(passenger&&same){
@@ -172,7 +176,7 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
       if(visit.driving&&time-c.last>.067){
         const pose=packet(c);
         // Older room deployments only relay the three classic vehicle IDs.
-        if(c.model>=visit.vehicleCount)pose[4]=[0,1,1,2,2,2,0][c.model-classics.length];
+        if(c.model>=visit.vehicleCount)pose[4]=[0,1,1,2,1,2,1,1,0,2,1,2,2][c.model-classics.length];
         const hash=pose.join();
         if(c.hash!==hash){visit.send({type:"drive",pose});c.hash=hash}
         c.last=time;
@@ -203,8 +207,9 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
     const toTree=Math.atan2(-target.x,target.z);
     const angle=garage?toTree-(narrow?0:.12)+(still||narrow?0:.065*Math.cos(t*.45)):c.look+(c.orbit||0);
     const inset=view===2&&!garage&&!player.foot;
-    const radius=garage?(narrow?Math.max(13,6.1/camera.aspect):7.3):player.foot?5.3:inset?-1.88:view===1?11.8:7.65;
-    const h=garage?1.52:player.foot?2.13:inset?1.26:view===1?6.2:3.18;
+    const extra=Math.max(0,cars[player.model].length-5);
+    const radius=garage?(narrow?Math.max(13,6.1/camera.aspect):7.3):player.foot?5.3:inset?-1.88:view===1?11.8+extra:7.65+extra;
+    const h=garage?1.52:player.foot?2.13:inset?1.26:view===1?6.2+extra:3.18+extra*.65;
     cam.current.set(target.x-Math.sin(angle)*radius,h,target.z+Math.cos(angle)*radius);
     const ahead=garage?0:player.foot?1.4:inset?10:5.3;
     const focusHeight=garage?(narrow?h+radius*.093:2.65):player.foot?1.8:inset?1.26:1.05;
@@ -259,13 +264,24 @@ function World({zoomed,postcard,quality,c,peer,visit,garage,view,map,status,stil
   });
   return <>
     {postcard===4&&<SquareFireworks start={c.salute} still={still}/>}
+    {/* Single, low-resolution capture for the skyline and warm shop windows. */}
+    <Environment resolution={128} frames={1} environmentIntensity={1.3}>
+      <color attach="background" args={["#222b44"]}/>
+      <Lightformer form="rect" position={[0,6,0]} rotation-x={Math.PI/2} scale={[18,18,1]} intensity={.45} color="#bddaff"/>
+      {[-1,1].map(side=><Lightformer key={side} form="rect" position={[side*6,1.5,0]}
+        rotation-y={-side*Math.PI/2} scale={[12,.45,1]} intensity={2} color="#ffcc92"/>)}
+    </Environment>
     <City quality={quality} c={c.world} phase={c.sky} still={still}/>
     {!still&&!garage&&!postcard&&!passenger&&!foot&&<TireMist car={c}/>}
-    <group ref={body}><Car model={c.model} driver={c} detail/></group>
-    {guest>=0&&<group ref={guestCar}><Car model={guest%cars.length} driver={peer} detail/></group>}
-    {foot&&<group ref={person}><Suspense fallback={null}><Walker visit={visit} control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
-    {guest>=cars.length&&<group ref={guestPerson}><Suspense fallback={null}><Walker visit={visit} control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
-    {paint.map((color,i)=><group key={color} ref={g=>{pool.current[i]=g}}><Car model={i%3} paint={color}/></group>)}
+    <group ref={body}><Car model={c.model} driver={c} detail/>
+      {!foot&&!passenger&&<Occupants model={c.model} visit={visit} driver={visit.vanik} both={aboard}/>}
+    </group>
+    {guest>=0&&<group ref={guestCar}><Car model={guest%cars.length} driver={peer} detail/>
+      {guest<cars.length&&<Occupants model={guest} visit={visit} driver={!visit.vanik} both={aboard}/>}
+    </group>}
+    {foot&&<group ref={person}><Suspense fallback={null}><AvatarRig visit={visit} control={c.walker} still={still} vanik={visit.vanik}/></Suspense></group>}
+    {guest>=cars.length&&<group ref={guestPerson}><Suspense fallback={null}><AvatarRig visit={visit} control={peer.walker} still={still} vanik={!visit.vanik}/></Suspense></group>}
+    {trafficModels.map((id,i)=><group key={i} ref={g=>{pool.current[i]=g}}>{!!(trafficMask&(1<<i))&&<Car model={id}/>}</group>)}
   </>;
 }
 
@@ -311,6 +327,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
   },[postcard,c]);
   const [garage,park]=useState(!boarding&&!returning&&!c.foot),[view,change]=useState(0),[guest,setGuest]=useState(-1);
   const [outdoor,toggle]=useState(false);
+  const [preview,setPreview]=useState("");
   const [model,choose]=useState(c.model),[light,setLight]=useState(c.light),[sound,mute]=useState(false);
   const [quality,setQuality]=useState(()=>{
     try{
@@ -411,8 +428,8 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         c.tilt=(e.clientY-c.dragY)*.036;
       }}
       onLostPointerCapture={()=>{c.orbit=0;c.tilt=0}}>
-      <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,presets[quality].dpr]} gl={{antialias:true}} onCreated={({gl})=>{gl.shadowMap.type=T.PCFShadowMap}}>
-        {garage?<Showroom model={model} outdoor={outdoor}/>:
+      <Canvas camera={{position:[0,3,0],fov:56,near:.13,far:520}} dpr={[1,presets[quality].dpr]} gl={{antialias:true}} onCreated={({gl})=>{gl.toneMapping=T.ACESFilmicToneMapping;gl.shadowMap.type=T.PCFShadowMap}}>
+        {garage?<Showroom preview={preview} model={model} outdoor={outdoor}/>:
           <World {...{zoomed,postcard,quality,c,peer,visit,garage,view,map,status,still,passenger,aboard,foot,guest,setGuest}}/>}
       </Canvas>
     </div>
@@ -437,7 +454,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
       <VisitButton visit={visit} onOpen={reset}/>
       {!garage&&<button onClick={()=>{reset();c.speed=0;options.current.showModal()}} aria-label="Настройки поездки">☰</button>}
     </div>
-    {garage?<GaragePanel {...{model,outdoor,toggle,cycle,light}} select={i=>choose(c.model=i)} depart={()=>park(false)}/>:<>
+    {garage?<GaragePanel {...{model,outdoor,toggle,cycle,light,preview,setPreview}} select={i=>{setPreview("");choose(c.model=i)}} depart={()=>park(false)}/>:<>
       <div className="drive-route"><strong>{hud.street}</strong>
         <div>{hud.remaining}</div>
       </div>
@@ -449,6 +466,7 @@ export default function Yerevan({visit,still,exit,openMuseum,returning=false}){
         <Emotions place="city" visit={visit} stop={reset}/>
       </div>}
       <div className="drive-tools">
+        {!offer&&!visit.pair&&<Wardrobe visit={visit} foot={foot} reset={reset}/>}
         {!offer&&!visit.pair&&!visit.call&&<button className="square-launch" onClick={launch}>{visit.squareSalute?"✧ Смотреть вместе":"✧ Салют"}</button>}
         {!foot&&<button aria-label="Сменить камеру" onClick={()=>change((view+1)%3)}>◉　{["Сзади","Сверху","Капот"][view]}</button>}
         {!ride&&hud.museum&&foot&&!hud.doorway&&<button onClick={()=>{

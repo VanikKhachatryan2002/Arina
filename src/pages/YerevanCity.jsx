@@ -5,6 +5,7 @@ import {roads,sample,nearest,destination,length,clamp} from "./yerevan-road.mjs"
 import Nork from "./yerevan/Nork.jsx";
 import {NewYear} from "./YerevanHoliday.jsx";
 import {Car} from "./YerevanCars.jsx";
+import {streetParking} from "./yerevan/furniture.mjs";
 import {parked} from "./yerevan/buzand.mjs";
 import {Center} from "./yerevan/Center.jsx";
 import {detailed,key} from "./yerevan/buildings.mjs";
@@ -299,14 +300,26 @@ function Plaza(){
   </mesh>;
 }
 
-function Parking({c}){
+const spaces=[...parked,...streetParking];
+function Parking(){
   const group=useRef();
-  useFrame(()=>{
-    group.current.visible=Math.hypot(c.x+327,c.z+95)<122;
+  const [nearby,setNearby]=React.useState(new Set());
+  useFrame(({camera})=>{
+    let next;
+    group.current.children.forEach((space,i)=>{
+      const distance=space.position.distanceToSquared(camera.position);
+      space.visible=distance<135*135;
+      const loaded=nearby.has(i);
+      const radius=loaded?185:155;
+      if(loaded===(distance<radius*radius))return;
+      next??=new Set(nearby);
+      if(loaded)next.delete(i);else next.add(i);
+    });
+    if(next)setNearby(next);
   });
-  return <group ref={group} visible={false}>
-    {parked.map(({x,z,yaw,model,paint})=><group key={x} position={[x,.02,z]} rotation={[0,yaw,0]}>
-      <Car model={model} paint={paint}/>
+  return <group ref={group}>
+    {spaces.map(({x,z,yaw,model},i)=><group key={i} position={[x,.02,z]} rotation={[0,yaw,0]}>
+      {nearby.has(i)&&<Car model={model}/>}
     </group>)}
   </group>;
 }
@@ -358,7 +371,7 @@ export function City({phase,c,still,quality}){
     <Plaza/>
     {sections.map(({g,kind},i)=><mesh key={i} geometry={g} material={materials[kind]}/>)}
     {Object.entries(props).map(([shape,rows])=>rows.length?<Instances key={shape} rows={rows} shape={shape}/>:null)}
-    <Parking c={c}/>
+    <Parking/>
     <Center still={still} phase={phase} quality={quality} bulbs={props.bulb} bake={winterLights}/>
     <LampGlow rows={props.bulb}/>
     <NewYear phase={phase} still={still}/>

@@ -57,34 +57,23 @@ function sign(city,x,z,yaw,name){
   city.cell(x,z).group.add(m);
 }
 
-function vehicle(city,x,z,yaw,tint){
-  const box=(u,y,v,w,h,d,color)=>city.box(city.stone,x+u*Math.cos(yaw)+v*Math.sin(yaw),y,z-u*Math.sin(yaw)+v*Math.cos(yaw),w,h,d,yaw,color,135);
-  box(0,.61,0,1.8,.68,4.4,tint);
-  box(0,1.14,.14,1.6,.59,2.54,"#24313b");
-  box(0,1.45,.14,1.61,.083,2.55,tint);
-  box(0,.18,0,2.17,.08,4.74,"#30282a");
-  box(0,.61,2.21,.51,.13,.04,"#dedbce");
-  box(0,.36,2.19,1.67,.096,.14,"#21222a");
-  for(const side of [-1,1]){
-    box(side*.82,1.16,.32,.056,.57,.12,tint);
-    box(side*.62,.8,2.21,.4,.1,.036,"#c21d27");
-    for(const offset of [-1.39,1.39]){
-      city.instance(city.tyre,city.stone,x+side*.83*Math.cos(yaw)+offset*Math.sin(yaw),.355,z-side*.83*Math.sin(yaw)+offset*Math.cos(yaw),.32,.22,.32,yaw,"#15171b",135);
-    }
-  }
-}
+export const streetParking=[
+  ...parkingBays.map((d,i)=>{
+    const {x,z,yaw}=sample(d,8.96);
+    return {x,z,yaw:-yaw,model:[7,1,8,9,0][i]};
+  }),
+  ...[[79,36,-.1,2],[80,29,-.1,9],[36,73,1.72,7],[45,72,1.72,1]]
+    .filter(([x,z])=>{
+      const hit=nearest(x,z,false,true);
+      return hit.dist>hit.s.width+3;
+    }).map(([x,z,yaw,model])=>({x,z,yaw,model}))
+];
 
 export function streetFurniture(city,profiles){
-  city.tyre=city.own(new T.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2));
   const signal=city.own(new T.MeshBasicMaterial());
   const tree=winterTree(city);
   const limbs=city.own(new T.PlaneGeometry());
   avenue(city,tree,limbs,treeWidth);
-  const paint=["#922234","#e2ded5","#3a4860","#242931","#b5b7b9","#64545a"];
-  parkingBays.forEach((d,i)=>{
-    const {x,z,yaw}=sample(d,8.96);
-    vehicle(city,x,z,-yaw,paint[i]);
-  });
   const occupied=[];
   const iron="#31333b",wood="#965640";
   for(const {kind,p:[x,z]} of center.fixtures){
@@ -149,8 +138,5 @@ export function streetFurniture(city,profiles){
     city.cylinder(city.stone,x,1.78,z,.072,3.56,iron);
     sign(city,x,z,-s.yaw,text);
   }
-  for(const [x,z,yaw,tint] of [[79,36,-.1,"#eee7de"],[80,29,-.1,"#454855"],[36,73,1.72,"#692938"],[45,72,1.72,"#beb6ad"]]){
-    const hit=nearest(x,z,false,true);
-    if(hit.dist>hit.s.width+3)vehicle(city,x,z,yaw,tint);
-  }
+
 }

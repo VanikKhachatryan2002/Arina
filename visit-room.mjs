@@ -233,9 +233,34 @@ export class VisitRoom {
         if(this.players.has(msg.role))return close(4002);
         role=msg.role;
         this.players.set(role,{socket,send,get frame(){return last;},set frame(value){last=value}});
-        send({type:"joined",role,reactions:true,vehicleCount:cars.length,driving:true,crossScene:true,calls:true,sharedHome:true,festive:this.festive,drink:this.drink,activity:other()?.activity||null,...this.lights});
+        send({type:"joined",role,avatarSync:true,reactions:true,vehicleCount:cars.length,driving:true,crossScene:true,calls:true,sharedHome:true,festive:this.festive,drink:this.drink,activity:other()?.activity||null,...this.lights});
         for(let i=0;i<this.frost.length;i+=256)send({type:"frost",points:this.frost.slice(i,i+256)});
         if(other()?.frame)send(other().frame);
+        if(other()?.outfit)send(other().outfit);
+      }else if(msg.type==="outfit"){
+        if(!Number.isInteger(msg.index)||msg.index<0||msg.index>=10)return;
+        const event={type:"outfit",from:role,index:msg.index};
+        this.players.get(role).outfit=event;
+        other()?.send(event);
+      }else if(msg.type==="cityMove"){
+        const me=this.players.get(role),peer=other();
+        const place=me.frame?.place;
+        if(!place||(msg.place&&msg.place!==place))return;
+        const walking=p=>{
+          if(p?.frame?.place!==place)return false;
+          if(place==="city")return p.frame.pose[8]===1;
+          if(place==="museum")return p.frame.pose[0]===me.frame.pose[0]&&
+            (p.frame.pose[2]<-49.5)===(me.frame.pose[2]<-49.5);
+          return (place==="garden"||place==="home")&&p.stage===place&&!p.rest;
+        };
+        if(!walking(me)||this.pair||this.ride||time<(me.moveAfter||0))return;
+        if(!["Dance1","Dance2","Dance3","AcrobaticFlip","BackFlip","HandstandFlip","Flex","PushUp"].includes(msg.name))return;
+        if(msg.name==="PushUp"&&role!=="vanik")return;
+        const sync=msg.sync===true&&msg.name!=="PushUp"&&walking(peer);
+        me.moveAfter=time+500;
+        const event={type:"cityMove",place,name:msg.name,from:role,sync,startAt:time+250};
+        send(event);
+        if(walking(peer))peer.send(event);
       }else if(["call","come","callCancel"].includes(msg.type)){
         this.rendezvous(role,msg);
       }else if(["drive","roadExit","offer","rideEnd","board"].includes(msg.type)){

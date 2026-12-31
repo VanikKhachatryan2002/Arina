@@ -47,3 +47,5 @@
  .auto-copy p{margin-top:21px}
  .auto-light button{padding:0 6px;font-size:11px;min-height:34px}
 }
+
+.auto-light select{max-width:26vw;background:#151c2b;color:#ffe4c4;border:1px solid #ffffff40;border-radius:22px;padding:0 7px}

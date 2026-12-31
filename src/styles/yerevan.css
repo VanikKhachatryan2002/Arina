@@ -151,3 +151,5 @@
 .square-wish {margin-bottom:2vh;color:#ffefcc;font:clamp(22px,min(6vw,5vh),48px)/1.24 Georgia,serif;text-shadow:0 1px 5px #04071d,0 0 16px #58102c;animation:square-wish 18s both}
 .square-wish i {display:block;font-size:.58em;color:#ffd09d}
 @keyframes square-wish {0%,30%,100%{opacity:0}40%,93%{opacity:1}}
+
+.drive-tools{max-height:max(118px,calc(100dvh - 245px));overflow-y:auto;padding:3px}

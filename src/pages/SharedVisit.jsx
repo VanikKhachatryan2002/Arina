@@ -17,6 +17,25 @@ export function useVisit(active){
   const [status,report]=useState(""),[lights,setLights]=useState({night:true,lamps:true});
   const [emotes,enable]=useState(false),[pair,setPair]=useState(null);
   const [solo,setSolo]=useState({}),[notice,tell]=useState("");
+  const [avatarSync,setAvatarSync]=useState(false);
+  const [outfits,setOutfits]=useState({arina:0,vanik:0});
+  const [cityMoves,setCityMoves]=useState({});
+  const [museumPreview,previewActor]=useState(false);
+  function previewMuseum(seconds){
+    clearTimeout(timers.current.avatar);
+    previewActor(true);
+    if(seconds)timers.current.avatar=setTimeout(()=>previewActor(false),seconds*1000);
+  }
+  function animateCity({from,name,sync,startAt,place="city"},self=role||"arina"){
+    // Convert the room's start time to a monotonic clock with a bound for device skew.
+    const delay=startAt?Math.max(-250,Math.min(250,startAt-Date.now())):0;
+    const cue={name,sync,place,start:performance.now()+delay};
+    if(place==="museum"&&(sync||from===self)){
+      const seconds={Dance1:10,Dance2:22.57,Dance3:5.94,AcrobaticFlip:3.87,BackFlip:2.17,HandstandFlip:3.54,Flex:sync||from==="vanik"?6.94:16.2,PushUp:1.54};
+      previewMuseum((seconds[name]||3)+.35);
+    }
+    setCityMoves(previous=>sync?{arina:cue,vanik:cue}:{...previous,[from]:cue});
+  }
   const [vehicleCount,setVehicleCount]=useState(3);
   const [driving,setDriving]=useState(false),[ride,setRide]=useState(null);
   const [crossScene,allowTravel]=useState(false),[peerHall,setPeerHall]=useState(null);
@@ -44,6 +63,7 @@ export function useVisit(active){
     timers.current={};
     inviteToSquare(0);receive(false);pour(0);syncSeason(false);decorate({ornaments:0});flash(0);shareHome(false);setActivity(null);setDrink(null);paint([]);
     allowCalls(false);setCall(null);arrive(null);
+    previewActor(false);setAvatarSync(false);setCityMoves({});setOutfits({arina:0,vanik:0});
     setDriving(false);setRide(null);allowTravel(false);setPeerHall(null);
     setPair(null);setSolo({});tell("");enable(false);
   }
@@ -93,11 +113,14 @@ export function useVisit(active){
       if(msg.type==="joined"){
         clearTimeout(timeout);
         syncSeason(!!msg.festive);decorate(msg.festive||{ornaments:0});shareHome(!!msg.sharedHome);setActivity(msg.activity||null);setDrink(msg.drink||null);paint([]);
+        setAvatarSync(!!msg.avatarSync);
         setVehicleCount(msg.vehicleCount||3);
         enable(!!msg.reactions);setDriving(!!msg.driving);allowTravel(!!msg.crossScene);allowCalls(!!msg.calls);
         select(msg.role);report("");
       }
       if(msg.type==="joined"||msg.type==="light")setLights({night:msg.night,lamps:msg.lamps});
+      if(msg.type==="outfit")setOutfits(previous=>({...previous,[msg.from]:msg.index}));
+      if(msg.type==="cityMove")animateCity(msg,name);
       if(msg.type==="squareSalute"){
         inviteToSquare(performance.now());
         clearTimeout(timers.current.salute);
@@ -175,7 +198,18 @@ export function useVisit(active){
     if(key==="ornaments")decorate(v=>({...v,ornaments:(v.ornaments+1)%5}));
     if(key==="blanket")decorate(v=>({...v,blanket:!v.blanket}));
   }
-  return {vehicleCount,squareSalute,inviteToSquare,present,receive,water,festive,seasonal,celebrate,spark,sharedHome,activity,drink,frost,
+  return {outfits,cityMoves,avatarSync,museumPreview,
+    closePreview(){clearTimeout(timers.current.avatar);previewActor(false)},
+    dress(index,place){
+      if(place==="museum")previewMuseum();
+      setOutfits(previous=>({...previous,[role||"arina"]:index}));
+      if(avatarSync)send({type:"outfit",index});
+    },
+    move(name,sync,place){
+      if(avatarSync)send({type:"cityMove",name,sync,place});
+      else animateCity({from:role||"arina",name,place,sync:false});
+    },
+    vehicleCount,squareSalute,inviteToSquare,present,receive,water,festive,seasonal,celebrate,spark,sharedHome,activity,drink,frost,
     make:value=>sharedHome?send({type:"drink",value}):setDrink(value),
     draw:points=>sharedHome?send({type:"frost",points}):paint(points),
     calls,call,arrival,peerGarden,peerHall,crossScene,driving,ride,emotes,pair,solo,notice,perform,role,vanik:role==="vanik",join,leave,status,peer,place,send,light,...lights};

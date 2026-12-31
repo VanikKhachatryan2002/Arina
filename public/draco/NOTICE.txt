@@ -1,0 +1,1 @@
+Draco glTF decoder from Three.js examples/jsm/libs/draco/gltf. Copyright The Draco Authors. Apache License 2.0. https://github.com/google/draco

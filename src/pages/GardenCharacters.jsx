@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef} from "react";
 import {gesture,ReactionEffect} from "./Reactions.jsx";
+import {AvatarRig} from "../components/AvatarRig";
 import VanikHead from "./VanikHead.jsx";
 import {VanikStyle} from "./VanikStyle.jsx";
 import {vanikBody} from "./VanikBody.mjs";
@@ -189,7 +190,7 @@ function Figure({control,still,visit,cat=false,home=false,vanik=false}){
 }
 
 export function Walker(props){
-  return <Figure {...props}/>;
+  return <AvatarRig {...props} place={props.home?"home":props.control.place||"garden"}/>;
 }
 
 export function HouseCat(props){

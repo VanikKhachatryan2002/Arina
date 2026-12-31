@@ -1,0 +1,17 @@
+dialog.city-wardrobe{margin:auto;width:min(92vw,420px);max-height:82dvh;overflow:auto;background:#10182af5;border:1px solid #ffe2aa66;color:#fff2df;padding:16px;border-radius:23px;box-sizing:border-box}
+.city-wardrobe::backdrop{background:#02071977}
+.city-wardrobe .wardrobe-heading{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+.city-wardrobe section{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+dialog.city-wardrobe button{min-height:39px;font-size:13px;padding:5px 8px}
+dialog.city-wardrobe button[aria-pressed=true]{background:#ffdfa9;color:#241729}
+.city-wardrobe label{display:block;text-align:left;padding:6px}
+.city-wardrobe input{accent-color:#ffbd80}
+dialog.city-wardrobe .wardrobe-heading button{width:40px;flex:none}
+dialog.city-wardrobe button{touch-action:pan-y}
+.city-wardrobe button{background:#171e32;color:#fff4e3;border:1px solid #ffe2aa61;border-radius:20px;cursor:pointer}
+.city-wardrobe{font:14px system-ui}
+
+.city-wardrobe .wardrobe-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:14px 0;
+  background:#080e20;border-radius:24px;padding:4px}
+.city-wardrobe .wardrobe-switch button{border:0;font-size:14px;font-weight:600}
+.city-wardrobe label:has(:disabled){opacity:.65}

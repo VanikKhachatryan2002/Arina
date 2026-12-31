@@ -152,7 +152,7 @@ test("invalid vehicle snapshots are ignored and walking invites cannot run in ca
   v.send(roadFrame);a.send(roadFrame);
   const before=a.messages.length;
   v.send({...roadFrame,pose:[]});
-  v.send({...roadFrame,pose:roadFrame.pose.with(4,12)});
+  v.send({...roadFrame,pose:roadFrame.pose.with(4,999)});
   v.send({type:"react",name:"kiss"});
   assert.equal(a.messages.length,before);
   a.send({type:"offer"});
@@ -393,4 +393,45 @@ test("the full garage is shared and invalid vehicle indices are rejected",async 
     v.send({type:"drive",pose});
   }
   assert.equal(a.messages.length,count);
+});
+
+test("outfits and synchronized street moves are role-bound and require pedestrians",t=>{
+  const {a,v}=visitors(t);
+  v.send({type:"outfit",index:7,from:"arina"});
+  assert.deepEqual(a.messages.at(-1),{type:"outfit",index:7,from:"vanik"});
+  const n=a.messages.length;
+  v.send({type:"outfit",index:10});
+  v.send({type:"cityMove",place:"city",name:"Dance1",sync:true});
+  assert.equal(a.messages.length,n);
+  const pose=roadFrame.pose.slice();
+  pose[8]=1;
+  for(const p of [a,v])p.send({type:"drive",pose});
+  v.send({type:"cityMove",name:"Dance2",sync:true,from:"arina"});
+  const {startAt,...cue}=a.messages.at(-1);
+  assert.ok(Number.isFinite(startAt));
+  assert.deepEqual(cue,{type:"cityMove",place:"city",from:"vanik",name:"Dance2",sync:true});
+  assert.deepEqual(a.messages.at(-1),v.messages.at(-1));
+  a.send({type:"cityMove",name:"PushUp",sync:true});
+  assert.equal(v.messages.at(-1).name,"Dance2");
+});
+
+test("wardrobe moves sync at home, in the park and in the same museum area",t=>{
+  const {a,v}=visitors(t);
+  a.send({type:"cityMove",place:"home",name:"Dance1",sync:true});
+  assert.equal(v.messages.at(-1).sync,true);
+  for(const p of [a,v]){
+    p.send({type:"stage",place:"garden"});
+    p.send({type:"pose",place:"garden",pose:Array(14).fill(0)});
+  }
+  v.send({type:"cityMove",place:"garden",name:"Dance2",sync:true});
+  assert.equal(a.messages.at(-1).place,"garden");
+  assert.equal(a.messages.at(-1).sync,true);
+  const other=visitors(t);
+  other.a.send({type:"museum",pose:[0,0,-55,0]});
+  other.v.send({type:"museum",pose:[0,0,-2,0]});
+  other.a.send({type:"cityMove",place:"museum",name:"Flex",sync:true});
+  assert.equal(other.a.messages.at(-1).sync,false);
+  other.v.send({type:"museum",pose:[0,0,-54,0]});
+  other.v.send({type:"cityMove",place:"museum",name:"Flex",sync:true});
+  assert.equal(other.a.messages.at(-1).sync,true);
 });

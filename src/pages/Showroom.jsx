@@ -1,14 +1,19 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef} from "react";
-import {useThree} from "@react-three/fiber";
-import {OrbitControls} from "@react-three/drei";
+import {useFrame,useThree} from "@react-three/fiber";
+import {ContactShadows,Environment,Lightformer,MeshReflectorMaterial,OrbitControls} from "@react-three/drei";
+import {Bloom,EffectComposer,ToneMapping,Vignette} from "@react-three/postprocessing";
+import {ToneMappingMode} from "postprocessing";
+import {enhanceVehicleMaterials} from "./automotive-materials.mjs";
 import * as T from "three";
-import {Car} from "./YerevanCars.jsx";
-import {cars,classics,collection} from "./vehicles.mjs";
+import {ProceduralCar} from "./YerevanCars.jsx";
+import {cars,classics,collection,touring} from "./vehicles.mjs";
+import {vehicles} from "../data/vehicles";
+import {GlbVehicle} from "./GlbVehicle";
 import "../styles/showroom.css";
 
-// Local HDR panorama: soft boxes and high strip lights, or a sunlit mountain horizon.
-// The renderer builds the prefiltered radiance map once per lighting change.
-function panorama(outdoor){
+const extras=__SHOWROOM_MODELS__.filter(file=>!vehicles.some(v=>v.file===file));
+
+function outdoorPanorama(){
   const width=1024,height=512,values=new Uint16Array(width*height*4);
   const mix=(a,b,t)=>a+(b-a)*t;
   for(let i=0;i<width;i++){
@@ -17,22 +22,12 @@ function panorama(outdoor){
     for(let j=0;j<height;j++){
       const y=j/height-.5,x=i/width;
       let r,g,b;
-      if(outdoor){
-        const t=Math.min(1,Math.max(0,y*3.4));
-        const sun=Math.exp(-((x-.75)**2+(y-.125)**2)*620);
-        r=mix(1.74,.128,t)+sun*8;g=mix(1.27,.43,t)+sun*5;b=mix(.93,.86,t)+sun*2;
-        if(y<ridge*.58){r=.46;g=.48;b=.56}
-        if(y<ridge*.37+.018*Math.sin(az*11)){r=.23;g=.285;b=.355}
-        if(y<0){r=.285;g=.27;b=.255}
-      }else{
-        const glow=.012+.12*Math.exp(-((y-.012)**2)*400);
-        r=glow*.59;g=glow*.77;b=glow;
-        if(y<0){r=.033;g=.041;b=.056}
-        if((y>.205&&y<.35&&x%.25<.195)||(y>.074&&y<.102&&x%.25<.18)){
-          r=3.2;g=3.7;b=4.3;
-        }
-        if(x%.25<.012&&y>0&&y<.18){r=4;g=3.3;b=2.7}
-      }
+      const t=Math.min(1,Math.max(0,y*3.4));
+      const sun=Math.exp(-((x-.75)**2+(y-.125)**2)*620);
+      r=mix(1.74,.128,t)+sun*8;g=mix(1.27,.43,t)+sun*5;b=mix(.93,.86,t)+sun*2;
+      if(y<ridge*.58){r=.46;g=.48;b=.56}
+      if(y<ridge*.37+.018*Math.sin(az*11)){r=.23;g=.285;b=.355}
+      if(y<0){r=.285;g=.27;b=.255}
       const n=4*(j*width+i);
       values[n]=T.DataUtils.toHalfFloat(r);values[n+1]=T.DataUtils.toHalfFloat(g);
       values[n+2]=T.DataUtils.toHalfFloat(b);values[n+3]=15360;
@@ -45,62 +40,93 @@ function panorama(outdoor){
   return tex;
 }
 
-function CameraRig({outdoor}){
+function CameraRig({outdoor,model}){
   const {camera,size}=useThree(),orbit=useRef();
   const aspect=size.width/size.height;
-  const distance=Math.max(8.9,9.6/aspect,size.height<550?10.6:0);
+  const distance=Math.max(8.9,9.6/aspect,size.height<550?10.6:0)*Math.max(1,cars[model].length/5,cars[model].height/2.1);
   useLayoutEffect(()=>{
     const ctl=orbit.current;
     camera.fov=35;camera.updateProjectionMatrix();
-    ctl.target.set(0,.52,0);
+    ctl.target.set(0,Math.max(.52,cars[model].height*.39),0);
     camera.position.set(.664,outdoor?.109:.172,-.718).normalize().multiplyScalar(distance).add(ctl.target);
     ctl.update();
-  },[camera,distance,outdoor]);
+  },[camera,distance,outdoor,model]);
   return <OrbitControls ref={orbit} makeDefault enablePan={false} enableDamping dampingFactor={.09}
     minDistance={3.65} maxDistance={distance*1.8} minPolarAngle={.28} maxPolarAngle={1.51}/>;
 }
 
-export function Showroom({model,outdoor}){
-  const scene=useThree(s=>s.scene);
-  const map=useMemo(()=>panorama(outdoor),[outdoor]);
-  useLayoutEffect(()=>{
-    scene.environment=map;scene.background=map;
-    scene.backgroundBlurriness=outdoor?0:.28;
-    scene.environmentIntensity=outdoor?1.16:1.45;
-    return ()=>{
-      scene.background=null;scene.environment=null;scene.backgroundBlurriness=0;scene.environmentIntensity=1;
-      map.dispose();
-    };
-  },[map,scene,outdoor]);
+function Outdoors(){
+  const map=useMemo(outdoorPanorama,[]);
+  useEffect(()=>()=>map.dispose(),[map]);
+  return <Environment map={map} background environmentIntensity={1.16}/>;
+}
+
+function Studio(){
+  const fog=useRef();
+  useFrame(({camera})=>{
+    const distance=camera.position.length();
+    fog.current.near=distance+3;
+    fog.current.far=distance+26;
+  });
   return <>
-    <CameraRig outdoor={outdoor}/>
+    <color attach="background" args={["#101724"]}/>
+    <fog ref={fog} attach="fog" args={["#101724",12,36]}/>
+    <Environment resolution={512} frames={1} environmentIntensity={1.4}>
+      <color attach="background" args={["#303948"]}/>
+      {[-2,0,2].map(x=><Lightformer key={x} form="rect" intensity={5}
+        position={[x,5,0]} rotation-x={Math.PI/2} scale={[x===0?1.2:.45,9,1]}/>)}
+      {[-1,1].map(side=><group key={side}>
+        <Lightformer form="rect" color={side>0?"#b9dbff":"#ffce99"} intensity={4}
+          position={[side*5,1.85,0]} rotation-y={-side*Math.PI/2} scale={[10,.68,1]}/>
+        <Lightformer form="rect" color="#edf4ff" intensity={3}
+          position={[side*2,2,side*5]} rotation-y={side>0?Math.PI:0} scale={[1,4,1]}/>
+      </group>)}
+    </Environment>
+  </>;
+}
+
+function DisplayCar({model}){
+  const car=useRef();
+  useLayoutEffect(()=>enhanceVehicleMaterials(car.current,{matteCarbon:model===classics.length}),[model]);
+  return <group ref={car}><ProceduralCar model={model} detail studio/></group>;
+}
+
+function GroundShadow(){
+  return <ContactShadows frames={1} position={[0,.001,0]}
+    scale={10} far={1.6} opacity={.95} blur={3.4} resolution={512}/>;
+}
+
+export function Showroom({model,outdoor,preview}){
+  const floor=useRef();
+  const scene=useThree(s=>s.scene);
+  // Explicit map keeps the floor independent of the paint's environment intensity.
+  useLayoutEffect(()=>{
+    if(!outdoor && floor.current)floor.current.envMap=scene.environment;
+  },[scene,outdoor]);
+  return <>
+    <CameraRig outdoor={outdoor} model={model}/>
+    {outdoor?<Outdoors/>:<Studio/>}
     <directionalLight position={[4,7,-3]} color={outdoor?"#ffe1bb":"#e2ebff"} intensity={outdoor?2.5:1.4}/>
     <directionalLight position={[-3,4,5]} intensity={1.9} color="#c7e2ff"/>
-    <mesh rotation-x={-Math.PI/2} position-y={-.037}>
-      <circleGeometry args={[outdoor?112:23,120]}/>
-      <meshStandardMaterial color={outdoor?"#766e67":"#141c27"} metalness={.18} roughness={.85} envMapIntensity={.09}/>
+    <mesh rotation-x={-Math.PI/2} position-y={-.008}>
+      <planeGeometry args={[224,224]}/>
+      {outdoor?<meshStandardMaterial color="#766e67" roughness={.85}/>:
+        <MeshReflectorMaterial ref={floor} envMapIntensity={.14} resolution={512} blur={[260,90]} mixBlur={1}
+          mirror={.46} mixStrength={2.8} color="#48546a" roughness={.42} metalness={.38}/>}
     </mesh>
-    <mesh position-y={-.025}><cylinderGeometry args={[3.59,3.61,.044,128]}/>
-      <meshStandardMaterial color={outdoor?"#827e7a":"#303846"} roughness={.76} metalness={.12} envMapIntensity={.12}/>
-    </mesh>
-    {[3.48,3.57].map((r,i)=><mesh key={r} rotation-x={-Math.PI/2} position-y={-.002}>
+    {[3.48,3.57].map(r=>r*Math.max(1,cars[model].length/6)).map((r,i)=><mesh key={r} rotation-x={-Math.PI/2} position-y={-.002}>
       <ringGeometry args={[r,r+(i?.015:.008),192]}/>
       <meshBasicMaterial color={i?"#ffe1b4":"#a2aab4"} transparent opacity={i?.82:.35}/>
     </mesh>)}
-    <mesh position-y={.002} rotation-x={-Math.PI/2}>
-      <planeGeometry args={[4.8,7.6]}/>
-      <shaderMaterial transparent depthWrite={false}
-        vertexShader="varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}"
-        fragmentShader={`varying vec2 v;
-          void main(){
-            vec2 p=abs(v-.5)*vec2(4.8,7.6);
-            float d=length(max(p-vec2(.78,1.82),0.));
-            float wheels=length((p-vec2(.9,1.45))*vec2(1.35,.72));
-            float shade=.96*exp(-d*d*4.)+.8*exp(-wheels*wheels*20.);
-            gl_FragColor=vec4(.008,.011,.022,min(.98,shade));
-          }`}/>
-    </mesh>
-    <Car key={model} model={model} detail studio/>
+    <GlbVehicle model={model} preview={preview} fallback={<><DisplayCar model={model}/><GroundShadow/></>}>
+      <GroundShadow/>
+    </GlbVehicle>
+    {/* Keep HDR highlights for bloom before the composer's final ACES transform. */}
+    <EffectComposer multisampling={4}>
+      <Bloom luminanceThreshold={1.1} mipmapBlur intensity={0.6}/>
+      <Vignette offset={.28} darkness={.32}/>
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC}/>
+    </EffectComposer>
   </>;
 }
 
@@ -117,10 +143,10 @@ function Profile({car}){
   </svg>;
 }
 
-export function GaragePanel({model,select,outdoor,toggle,cycle,light,depart}){
+export function GaragePanel({model,select,outdoor,toggle,cycle,light,depart,preview,setPreview}){
   const active=useRef();
   const classic=model<classics.length;
-  const list=classic?classics:collection,first=classic?0:classics.length;
+  const list=classic?classics:[...collection,...touring],first=classic?0:classics.length;
   const car=cars[model],index=model-first;
   function move(dir){select(first+(index+dir+list.length)%list.length)}
   useEffect(()=>{
@@ -138,11 +164,15 @@ export function GaragePanel({model,select,outdoor,toggle,cycle,light,depart}){
   },[model]);
   return <>
     <div className="auto-copy" aria-live="polite">
-      <small>ЕРЕВАН　 /　 АВТОСАЛОН　 ·　 0{index+1} / 0{list.length}</small>
+      <small>ЕРЕВАН　 /　 АВТОСАЛОН　 ·　 {String(index+1).padStart(2,"0")} / {String(list.length).padStart(2,"0")}</small>
       <h1>{car.title}</h1>
       <p>{car.kind||"Классика"}　·　{Math.round(car.top*3.6)} км/ч</p>
     </div>
     <div className="auto-light">
+      {extras.length>0&&<select aria-label="Модель для просмотра" value={preview} onChange={e=>setPreview(e.target.value)}>
+        <option value="">По умолчанию</option>
+        {extras.map(file=><option key={file} value={file}>{file.slice(0,-4)}</option>)}
+      </select>}
       <button aria-pressed={!outdoor} onClick={()=>toggle(false)}>Студия</button>
       <button aria-pressed={outdoor} onClick={()=>toggle(true)}>На улице</button>
     </div>

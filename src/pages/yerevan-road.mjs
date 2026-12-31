@@ -171,8 +171,9 @@ export function step(c,input,dt,obstacles=[]){
   }
   for(const p of obstacles){
     const dx=x-p.x,dz=z-p.z;
-    if(Math.hypot(dx,dz)>5)continue;
-    if(Math.abs(dx*Math.cos(c.yaw)+dz*Math.sin(c.yaw))<1.94&&Math.abs(dx*Math.sin(c.yaw)-dz*Math.cos(c.yaw))<4.48
+    const clearance=4.48+(Math.max(0,spec.length-5)+Math.max(0,(cars[p.model]?.length||0)-5))*.5;
+    if(Math.hypot(dx,dz)>clearance+1)continue;
+    if(Math.abs(dx*Math.cos(c.yaw)+dz*Math.sin(c.yaw))<1.94&&Math.abs(dx*Math.sin(c.yaw)-dz*Math.cos(c.yaw))<clearance
       &&Math.hypot(dx,dz)<Math.hypot(c.x-p.x,c.z-p.z)){
       c.speed=0;c.slip=0;return;
     }

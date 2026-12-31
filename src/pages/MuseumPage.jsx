@@ -349,13 +349,14 @@ export default function MuseumPage({visit,back}={}) {
     setRunning(false);
   }, []);
   const cue=visit?.pair?.place==="museum"?visit.pair:null;
-  const preview=visit?.solo?.[visit.role||"arina"]?.place==="museum";
+  const preview=visit?.solo?.[visit.role||"arina"]?.place==="museum"||visit?.museumPreview;
   const finishGesture=useCallback(point=>{
     setDestination(point);
     setResetToken(n=>n+1);
     input.current.keys.clear();
   },[]);
   useEffect(()=>{if(cue||preview)pause()},[cue,preview,pause]);
+  useEffect(()=>()=>visit?.closePreview(),[]);
   const enter = () => {
     setEntered(true); setRunning(true); setCollection(false); setStory(null);
     if (!coarse && canvas.current?.requestPointerLock) {
@@ -447,6 +448,7 @@ export default function MuseumPage({visit,back}={}) {
     {archive && !cue&&!preview&& <aside className="museum-room-nav" aria-label="Залы галереи"><button aria-label="Предыдущий зал" disabled={room === 0} onClick={() => changeRoom(room - 1)}>←</button><span>ЗАЛ {String(room + 1).padStart(2, "0")} / {archive.roomCount}<small>{inGarden ? "Розовый сад" : <>Главы {roomStories[0]?.number}–{roomStories.at(-1)?.number}</>}</small></span><button aria-label="Следующий зал" disabled={room === archive.roomCount - 1} onClick={() => changeRoom(room + 1)}>→</button></aside>}
     {archive && !cue&&!preview&& <button className="museum-garden-link" onClick={inGarden?()=>changeRoom(room):visitGarden}>{inGarden?"В галерею":"Розовый сад"} <span>↗</span></button>}
     {visit&&ready&&((!story&&!collection)||cue)&&<div className="gallery-actions">
+      {visit.museumPreview&&!cue&&<button className="emote-open preview-close" onClick={visit.closePreview}>Вернуться к прогулке</button>}
       {!preview&&<Emotions place="museum" visit={{...visit,room,roses:inGarden}} stop={pause}/>}
       {running&&<RunToggle control={input.current}/>}
     </div>}

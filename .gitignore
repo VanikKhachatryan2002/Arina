@@ -6,3 +6,5 @@ logs/
 
 .dev.vars*
 .wrangler/
+
+.model-backups/

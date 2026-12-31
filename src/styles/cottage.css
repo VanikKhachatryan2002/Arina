@@ -4,8 +4,9 @@
 }
 .cottage .home-movement .stick {position:static}
 .cottage .home-movement .pace-switch {width:100%;height:46px}
-@media(max-width:680px){
-  .cottage.walk .emote-open {
+@media(max-width:780px){
+  .cottage.walk .avatar-actions {
+    flex-direction:column;align-items:stretch;
     left:max(22px,env(safe-area-inset-left));transform:none;width:112px;
     bottom:calc(max(24px,env(safe-area-inset-bottom)) + 174px)
   }
@@ -45,7 +46,8 @@
   .walk .frost canvas {width:min(85vw,89dvh)}
 }
 
-.cottage.walk:has(.quiet) .emote-open {
+.cottage.walk:has(.quiet) .avatar-actions {
+  flex-direction:row;width:auto;
   left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:max(14px,env(safe-area-inset-top))
 }
 .cottage .guide .join-rest {display:block;margin:5px auto;pointer-events:auto;background:#60374e}

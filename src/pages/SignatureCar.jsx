@@ -84,6 +84,7 @@ function build(model,studio,finish){
   const glass=material("#132335",.52,.087,1),black=material("#090d13",.32,.32);
   const tyre=material("#16171b",.04,.79),orange=glow("#ff711e"),led=glow("#e1f7ff"),red=glow("#ff1535");
   const brake=glow("#ff2521");
+  for(const [name,m] of Object.entries({paint,chrome,rim,glass,tyre,wheelAccent:orange,led,tailLight:red,brakeLight:brake}))m.name=name;
   const {add,box,pipe,bake}=batch();
   const breadth=z=>w*(1-(boxy?.018:.136)*smooth(Math.abs(z/l),.74,1)
     -(boxy?0:wide?.072:.033)*Math.exp(-((z/.91)**2)));
